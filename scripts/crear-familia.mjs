@@ -18,6 +18,15 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   process.exit(1);
 }
 const familia = JSON.parse(readFileSync(new URL('./familia.json', import.meta.url)));
+// ¿Pegaron la llave pública por error? La anon/publishable no puede crear cuentas.
+const llave = SUPABASE_SERVICE_ROLE_KEY.trim();
+let rolLlave = '';
+try { rolLlave = JSON.parse(Buffer.from(llave.split('.')[1] || '', 'base64url').toString() || '{}').role || ''; } catch {}
+if (rolLlave === 'anon' || llave.startsWith('sb_publishable_')) {
+  console.error('⛔ Esa es la llave pública (anon / publishable). Aquí va la SECRETA:');
+  console.error('   Supabase > Project Settings > API Keys > "service_role" (botón Reveal), o la que empieza con sb_secret_.');
+  process.exit(1);
+}
 console.log(`Conectando a ${SUPABASE_URL}…`);
 const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.trim(), { auth: { persistSession: false } });
 
