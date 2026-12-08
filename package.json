@@ -1,0 +1,15 @@
+{
+  "name": "banco-navideno",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wallet de puntos navideños con ranking secreto y subasta en vivo. Costo: $0.",
+  "scripts": {
+    "build": "node scripts/generar-config.mjs",
+    "familia": "node scripts/crear-familia.mjs",
+    "dev": "npx --yes serve public -l 5173"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}

@@ -1,0 +1,108 @@
+# Banco del Bolo 🪅
+
+La cartera de puntos de la posada. Cada quien tiene su **carta de lotería**, hay un **ranking secreto** (se ve el orden, nunca los puntos), **subasta en vivo** de regalos, pantalla para la **TV**, **recibo de nómina navideña** y un **Resumen de la noche** al final.
+
+**Costo: $0.** Cloudflare Pages (gratis) + Supabase Free. Sin tarjeta.
+
+---
+
+## Pruébala ya (sin configurar nada)
+
+```bash
+npm run dev        # abre http://localhost:5173
+```
+Sin `SUPABASE_URL`, la app arranca en **modo demo**: 8 familiares de mentira, datos en tu navegador, cualquier PIN funciona, y unos "bots" pujan solos para que la subasta se sienta viva. Entra como **Elliot** para ver el panel admin y abre otra pestaña en `/#/tv`.
+
+---
+
+## Qué hace que digan "guau"
+
+| | |
+|---|---|
+| 🃏 **Tu carta de lotería** | Se inclina con el dedo o el giroscopio. Lo que traes está tapado hasta que lo tocas, pa' que no se asomen. |
+| 🏆 **¿Quién va arriba?** | La base de datos devuelve solo posiciones. Cuando alguien te rebasa, las filas se reacomodan animadas. A ti te da una pista difusa: *"¡Ya casi alcanzas al de arriba! Échale"*. |
+| 🔨 **Subasta en vivo** | Tiempo real en todos los celulares. Cuenta regresiva con **anti-francotirador** (si alguien puja en los últimos 10 s, el reloj se extiende). Te vibra el celular si te superan. |
+| 📺 **Modo TV** | Ranking, subasta, cintillo de noticias y anuncios gigantes con sonido cuando alguien gana. |
+| 🧾 **Recibo de nómina** | "Banco del Bolo S. de R.L. de C.V.", sucursal única: la casa de la abue, percepciones, deducciones, ISR (Impuesto Sobre Regalos) exento y sello digital del *Santa Administración Tributaria*. Se puede imprimir. |
+| 🎬 **Resumen de la noche** | Al final revelas: MVP, gran remontada, el más gastador, el más tacaño, regalo más peleado y la tabla con números. |
+| 😈 **Eventos sorpresa** | Lluvia de puntos para todos, o "llegó el SAT": cobra un % a cada quien. |
+| 📱 **QR / NFC** | El panel genera una hoja imprimible de QR: uno por familiar (login), uno por juego (para el árbitro) y uno por regalo (pista misteriosa). Los mismos links sirven para etiquetas NFC. |
+
+## Cómo está hecho (lo que puedes presumir)
+
+- **Libro contable inmutable.** El saldo nunca se guarda: se calcula sumando `movimientos`. Nada se borra; el admin solo *anula*, y queda quién y cuándo.
+- **La seguridad vive en Postgres, no en el front.** Con Row Level Security cada quien lee solo sus movimientos. Nadie puede escribir directo en el libro ni en las pujas: todo pasa por funciones que validan.
+- **A prueba de condiciones de carrera.** `pujar()` bloquea el regalo y tu perfil (`SELECT … FOR UPDATE`), así no puedes gastar el mismo saldo en dos regalos desde dos celulares a la vez. Está probado con pujas simultáneas (`tests/`).
+- **Puntos apartados.** Si vas ganando una subasta, esos puntos se apartan y no puedes usarlos en otra.
+- **"Árbitro" es un permiso por juego**, no un rol fijo: tu tía puede arbitrar la lotería y jugar todo lo demás. Nunca puede premiarse a sí misma.
+- **PWA**: se instala como app en iPhone y Android.
+
+---
+
+## Desplegar en 4 pasos (≈20 min)
+
+### 1. Supabase (base de datos)
+1. Crea una cuenta en [supabase.com](https://supabase.com) → **New project** (plan Free).
+2. **Authentication → Sign In / Providers → Email**: deja Email activado y **desactiva "Confirm email"**.
+3. **SQL Editor → New query**: pega y ejecuta `supabase/01_esquema.sql`. Luego `supabase/02_juegos_y_regalos.sql` (juegos y regalos de ejemplo; edítalos antes o después desde el panel).
+4. **Project Settings → API**: copia la **Project URL**, la **anon / publishable key** y la **service_role / secret key**. La service_role key solo se usa en tu compu, en el paso 2.
+
+### 2. Crear a la familia
+```bash
+npm install
+cp scripts/familia.ejemplo.json scripts/familia.json   # edita nombres, emojis y PINs de 4 dígitos
+SUPABASE_URL=https://TU-PROYECTO.supabase.co SUPABASE_SERVICE_ROLE_KEY=TU_SERVICE_KEY npm run familia
+```
+Puedes volver a correrlo para agregar gente o cambiar PINs. `familia.json` está en `.gitignore`: **no lo subas**.
+
+### 3. GitHub
+Sube la carpeta a un repo (puede ser privado). Confirma que **no** van `familia.json` ni ninguna service key.
+
+### 4. Cloudflare Pages
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Pages → Connect to Git** → elige el repo.
+2. Configuración de build:
+   - **Build command:** `npm run build`
+   - **Build output directory:** `public`
+3. **Environment variables:** `SUPABASE_URL` y `SUPABASE_ANON_KEY` (la **anon**). Si por error pones la service key, el build se detiene a propósito.
+4. Deploy → tendrás algo como `https://banco-navideno.pages.dev`.
+
+---
+
+## La noche del evento
+
+1. **Unos días antes:** entra al panel de Supabase. El plan Free **pausa proyectos tras 7 días sin uso**; si está pausado, dale "Restore".
+2. En la app, entra como admin → **Panel admin → QR / NFC → Imprimir hoja**. Recorta los QR y pégalos en lugares de las mesas o en los regalos.
+   - **Con etiquetas NFC (NTAG213/215):** instala *NFC Tools* (gratis) → *Escribir → Registro → URL* → pega el link de cada persona (botón *Copiar link*). Funciona en iPhone y Android.
+3. **TV o laptop:** abre el link de `tele` (o `/#/tv`) y pon pantalla completa.
+4. **Juegos:** cada árbitro escanea el QR de su juego → toca 1°, 2°, 3° → confirma. Llueven puntos y confeti.
+5. **Subasta:** Panel admin → Subastas → *Mostrar* el regalo → *⏱ Abrir* (con reloj) o *▶ Abrir* y luego *🔨 ¡Vendido!*.
+6. **Final:** Panel admin → Evento → **¡Revelar la noche!** La TV pasa sola al resumen.
+
+### Qué probar en tu celular antes
+- [ ] Entra con tu QR y PIN; toca la tarjeta para ver el saldo; inclina el celular.
+- [ ] Desde otro celular, regístrale un juego a alguien: en la TV aparece el anuncio, y en el ranking las filas se mueven.
+- [ ] Abre una subasta con reloj y puja desde dos celulares: el que pierde siente la vibración (Android).
+- [ ] Pide a alguien que intente pujar más de lo que tiene: la base de datos lo rechaza.
+- [ ] Instálala: Safari → Compartir → *Agregar a inicio*.
+
+---
+
+## Estructura
+```
+supabase/01_esquema.sql        tablas, RLS, funciones (registrar_resultado, pujar, ranking, wrapped…)
+supabase/02_juegos_y_regalos.sql   datos de ejemplo
+public/                        la app (HTML + JS sin build). vendor/ trae supabase-js y qrcode locales
+  js/app.js                    pantallas y rutas
+  js/api-supabase.js           backend real
+  js/api-demo.js               backend de demo con las mismas reglas
+  js/fx.js                     nieve, confeti, sonidos (WebAudio), vibración, tarjeta 3D
+scripts/crear-familia.mjs      crea cuentas (email sintético + PIN)
+scripts/generar-config.mjs     build de Cloudflare: escribe config.js desde variables de entorno
+tests/                         pruebas de seguridad y de carrera contra Postgres local
+```
+
+## Notas honestas
+- **El PIN es de 4 dígitos**: suficiente para una cena familiar, no para un banco de verdad. Supabase limita los intentos de login.
+- **La anon key es pública** (va en el navegador). Eso es normal en Supabase: la protección real son las políticas RLS y las funciones.
+- La función `directorio()` deja ver los apodos y emojis en la pantalla de login sin sesión, para el "toca tu cara". Si no lo quieres, quita el `grant execute … to anon` del final del esquema: igual funcionará con los QR.
+- **Ideas para después:** el narrador con IA "Don Subastador" (se podría hacer con una Supabase Edge Function y un proveedor de IA con plan gratuito; revisa sus límites antes), un mercado de apuestas sobre quién gana cada juego, y gráficas de puntos por juego en el resumen.
