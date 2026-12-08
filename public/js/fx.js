@@ -34,7 +34,7 @@ export function confeti(cantidad = 120) {
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d');
   const W = (cv.width = innerWidth), H = (cv.height = innerHeight);
-  const colores = ['#f5c451', '#e0475b', '#2fbf71', '#ffffff', '#7cc4ff'];
+  const colores = ['#E7C873', '#F3D98B', '#B8892F', '#FFFFFF', '#8E2433'];
   const ps = Array.from({ length: cantidad }, () => ({
     x: W / 2 + (Math.random() - 0.5) * 80, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: Math.random() * -14 - 4,
     r: Math.random() * 6 + 4, c: colores[(Math.random() * colores.length) | 0], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4,
@@ -115,6 +115,6 @@ export function flip(contenedor, render) {
     const dy = y0 - n.getBoundingClientRect().top;
     if (!dy) return;
     n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    if (dy > 0) n.animate([{ boxShadow: '0 0 0 2px #2fbf71' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1400 });
+    if (dy > 0) n.animate([{ boxShadow: '0 0 0 2px #E7C873' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1400 });
   });
 }

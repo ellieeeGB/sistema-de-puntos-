@@ -33,7 +33,7 @@ function semilla() {
       { id: 5, nombre: 'La joya de la noche', descripcion: 'El regalo que todos van a querer', emoji: '💎', precio_minimo: 15, incremento_minimo: 3, estado: 'oculto', orden: 5 },
     ],
     movimientos: [], pujas: [], eventos: [],
-    ajustes: { nombre_evento: 'Posada familiar (demo)', segundos_subasta: 45, antifrancotirador: 10, revelado: false },
+    ajustes: { nombre_evento: 'Nochebuena 2026 (demo)', segundos_subasta: 45, antifrancotirador: 10, revelado: false },
   };
   // Dos juegos ya jugados para que el ranking tenga vida
   const t0 = Date.now() - 3600e3;
@@ -76,28 +76,28 @@ const clon = (x) => JSON.parse(JSON.stringify(x));
 
 function pista(r, i, lista) {
   const arriba = lista[i - 1]?.t, abajo = lista[i + 1]?.t;
-  if (arriba == null && abajo == null) return 'Nomás estás tú aquí 🤔';
-  if (arriba == null && abajo === r.t) return 'Empate en la punta 👀';
-  if (arriba == null && r.t - abajo <= Math.max(3, r.t * 0.1)) return 'Vas hasta arriba… pero ya te andan pisando los talones';
-  if (arriba == null) return 'Vas hasta arriba y bien sobrado 😎';
-  if (arriba === r.t) return 'Vas parejo con alguien 🤝';
-  if (arriba - r.t <= Math.max(3, arriba * 0.1)) return '¡Ya casi alcanzas al de arriba! Échale';
-  if (arriba - r.t <= Math.max(10, arriba * 0.3)) return 'Al de arriba lo alcanzas con un buen juego';
-  return 'Está cañón alcanzar al de arriba, pero no imposible';
+  if (arriba == null && abajo == null) return 'Por ahora estás solo en la mesa';
+  if (arriba == null && abajo === r.t) return 'Empate en el primer lugar';
+  if (arriba == null && r.t - abajo <= Math.max(3, r.t * 0.1)) return 'Vas en primero, pero muy de cerca te siguen';
+  if (arriba == null) return 'Vas en primero, con buena ventaja';
+  if (arriba === r.t) return 'Vas empatado con alguien';
+  if (arriba - r.t <= Math.max(3, arriba * 0.1)) return 'Estás muy cerca del lugar de arriba';
+  if (arriba - r.t <= Math.max(10, arriba * 0.3)) return 'Un buen juego y alcanzas el lugar de arriba';
+  return 'El lugar de arriba está lejos, pero la noche es larga';
 }
 
 function pujarComo(pid, rid, monto) {
   const p = S.perfiles.find((x) => x.id === pid);
-  if (!p?.participa || p.rol === 'pantalla') falla('Esta cuenta no puede pujar (es la tele, ¿no?)');
+  if (!p?.participa || p.rol === 'pantalla') falla('Esta cuenta no puede ofertar');
   const r = S.regalos.find((x) => x.id === rid) || falla('Ese regalo no existe');
-  if (r.estado !== 'subasta_abierta') falla('Ese regalo todavía no está en remate');
-  if (r.cierra_en && Date.now() >= Date.parse(r.cierra_en)) falla('¡Ya se cerró! Llegaste tarde');
+  if (r.estado !== 'subasta_abierta') falla('Ese regalo todavía no está en subasta');
+  if (r.cierra_en && Date.now() >= Date.parse(r.cierra_en)) falla('La subasta ya cerró');
   const t = topDe(rid);
-  if (t?.perfil_id === pid) falla('Ya vas ganando tú, no te pujes solo 😅');
+  if (t?.perfil_id === pid) falla('Ya vas ganando; no necesitas subirle');
   const minimo = t ? t.monto + r.incremento_minimo : r.precio_minimo;
-  if (monto < minimo) falla(`La puja mínima ahora es de ${minimo} puntos, súbele`);
+  if (monto < minimo) falla(`La puja mínima ahora es de ${minimo} puntos`);
   const disp = total(pid) - comprometido(pid);
-  if (monto > disp) falla(`No te alcanza: traes ${disp} puntos libres`);
+  if (monto > disp) falla(`No te alcanza: tienes ${disp} puntos libres`);
   S.pujas.push({ id: ++S.seq, regalo_id: rid, perfil_id: pid, monto, creado_en: ahora() });
   const af = S.ajustes.antifrancotirador * 1000;
   if (r.cierra_en && Date.parse(r.cierra_en) - Date.now() < af) r.cierra_en = new Date(Date.now() + af).toISOString();
@@ -121,7 +121,7 @@ setInterval(() => {
 
 export const api = {
   modo: 'demo',
-  async directorio() { return S.perfiles.map((p) => ({ usuario: p.usuario, apodo: p.apodo || p.nombre, emoji: p.emoji })); },
+  async directorio() { return S.perfiles.map((p) => ({ usuario: p.usuario, apodo: p.apodo || p.nombre, emoji: p.emoji, foto_url: p.foto_url || null })); },
   async login(usuario) {
     const p = S.perfiles.find((x) => x.usuario === usuario) || falla('No conozco a ese usuario');
     localStorage.setItem(KEY_SESION, p.id);
@@ -150,12 +150,12 @@ export const api = {
   async ajustes() { return clon(S.ajustes); },
 
   async registrarResultado(jid, ids) {
-    const j = S.juegos.find((x) => x.id === jid) || falla('Ese juego no existe, ¿seguro?');
+    const j = S.juegos.find((x) => x.id === jid) || falla('Ese juego no existe');
     if (!(j.arbitro_id === yoId() || esAdmin())) falla(`Solo el árbitro de "${j.nombre}" puede registrar quién ganó`);
-    if (j.estado === 'terminado') falla(`"${j.nombre}" ya se registró, ya no se vale cambiarlo`);
-    if (!ids.length) falla('Pícale por lo menos al primer lugar');
-    if (new Set(ids).size !== ids.length) falla('Nel, nadie puede quedar en dos lugares');
-    if (ids.includes(yoId())) falla('Nel, no te puedes dar puntos a ti mismo 😏');
+    if (j.estado === 'terminado') falla(`"${j.nombre}" ya quedó registrado y no se puede cambiar`);
+    if (!ids.length) falla('Elige por lo menos el primer lugar');
+    if (new Set(ids).size !== ids.length) falla('Nadie puede quedar en dos lugares');
+    if (ids.includes(yoId())) falla('El árbitro no puede premiarse a sí mismo');
     ids.forEach((pid, i) => {
       const pts = Number(j.tabla_puntos[i + 1] || 0);
       if (pts > 0) mov({ perfil_id: pid, juego_id: j.id, tipo: 'premio', puntos: pts, nota: `${i + 1}° lugar en ${j.nombre}` });
@@ -168,10 +168,10 @@ export const api = {
   async cerrarSubasta(rid) {
     const r = S.regalos.find((x) => x.id === rid);
     if (r.estado !== 'subasta_abierta') return { ok: false };
-    if (!esAdmin() && (!r.cierra_en || Date.now() < Date.parse(r.cierra_en))) falla('Solo el admin puede cerrar antes de tiempo, aguanta');
+    if (!esAdmin() && (!r.cierra_en || Date.now() < Date.parse(r.cierra_en))) falla('Solo el admin puede cerrar antes de tiempo');
     const t = topDe(rid);
     r.cierra_en = null;
-    if (!t) { r.estado = 'disponible'; evento('subasta', '🦗', `${r.nombre} se quedó sin pujas, ni quién lo pelara. Regresa al rato`); guardar('regalos'); return { ok: true, vendido: false }; }
+    if (!t) { r.estado = 'disponible'; evento('subasta', '🦗', `${r.nombre} se quedó sin ofertas; vuelve a la lista`); guardar('regalos'); return { ok: true, vendido: false }; }
     mov({ perfil_id: t.perfil_id, regalo_id: rid, tipo: 'compra', puntos: -t.monto, nota: `Compra en subasta: ${r.nombre}` });
     Object.assign(r, { estado: 'vendido', ganador_id: t.perfil_id, precio_final: t.monto });
     evento('vendido', '🎉', `¡Vendido! ${r.nombre} se lo lleva ${nombre(t.perfil_id)} por ${t.monto} puntos`);
@@ -185,13 +185,13 @@ export const api = {
     if (r.estado === 'vendido') falla('Ese regalo ya tiene dueño');
     r.estado = 'subasta_abierta';
     r.cierra_en = seg > 0 ? new Date(Date.now() + seg * 1000).toISOString() : null;
-    evento('subasta', '🔨', `¡Se abre el remate de ${r.nombre}!`);
+    evento('subasta', '🔨', `Comienza la subasta de ${r.nombre}!`);
     guardar('regalos');
   },
   async estadoRegalo(rid, e) {
     soloAdmin();
     const r = S.regalos.find((x) => x.id === rid);
-    if (!['oculto', 'disponible'].includes(r.estado)) falla('No se puede: o está en remate o ya se vendió');
+    if (!['oculto', 'disponible'].includes(r.estado)) falla('No se puede: está en subasta o ya se vendió');
     r.estado = e; guardar('regalos');
   },
   async crearRegalo(o) { soloAdmin(); S.regalos.push({ id: ++S.seq, estado: 'oculto', orden: S.regalos.length + 1, ...o }); guardar('regalos'); },
@@ -203,7 +203,7 @@ export const api = {
   async bonoGlobal(puntos, nota) {
     soloAdmin();
     S.perfiles.filter((p) => p.participa).forEach((p) => mov({ perfil_id: p.id, tipo: 'bono', puntos, nota }));
-    evento('bono', '🌧️', `¡Lluvia de puntos! ${puntos} pa' todos: ${nota}`);
+    evento('bono', '🌧️', `Regalo para todos: ${puntos} puntos · ${nota}`);
     guardar('movimientos');
   },
   async cobrarSat(pct) {
@@ -212,7 +212,7 @@ export const api = {
       const c = Math.floor((total(p.id) - comprometido(p.id)) * pct / 100);
       if (c >= 1) mov({ perfil_id: p.id, tipo: 'impuesto', puntos: -c, nota: `SAT navideño (${pct}%)` });
     });
-    evento('impuesto', '🧾', `Llegó el SAT navideño y se llevó el ${pct}% de todos 😱`);
+    evento('impuesto', '🧾', `El SAT navideño cobró el ${pct}% a todos`);
     guardar('movimientos');
   },
   async anularMovimiento(id, motivo) {
@@ -233,9 +233,9 @@ export const api = {
       comprometido: comprometido(p.id), disponible: total(p.id) - comprometido(p.id),
     })).sort((a, b) => b.total - a.total);
   },
-  async revelar(v) { soloAdmin(); S.ajustes.revelado = v; if (v) evento('wrapped', '🎬', 'Ya está el resumen de la noche. ¡Voltéense a la tele!'); guardar('ajustes'); },
+  async revelar(v) { soloAdmin(); S.ajustes.revelado = v; if (v) evento('wrapped', '🎬', 'El resumen de la noche está listo. Miren la pantalla'); guardar('ajustes'); },
   async wrapped() {
-    if (!(esAdmin() || S.ajustes.revelado)) falla('El resumen todavía es secreto 🤫');
+    if (!(esAdmin() || S.ajustes.revelado)) falla('El resumen todavía es secreto');
     const vivos = S.movimientos.filter((m) => !m.anulado);
     const gente = S.perfiles.filter((p) => p.participa).map((p) => {
       const mios = vivos.filter((m) => m.perfil_id === p.id);
@@ -276,5 +276,12 @@ export const api = {
     };
   },
   suscribir(cb) { oyentes.add(cb); return () => oyentes.delete(cb); },
+  // En la demo la foto se guarda en tu navegador (ya viene achicada)
+  async subirFoto(perfilId, blob) {
+    soloAdmin();
+    const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+    S.perfiles.find((p) => p.id === perfilId).foto_url = url; guardar('perfiles'); return url;
+  },
+  async quitarFoto(perfilId) { soloAdmin(); S.perfiles.find((p) => p.id === perfilId).foto_url = null; guardar('perfiles'); },
   reiniciarDemo() { S = semilla(); guardar('todo'); },
 };

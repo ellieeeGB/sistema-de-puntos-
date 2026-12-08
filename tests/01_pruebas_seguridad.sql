@@ -43,12 +43,12 @@ select pg_temp.como('00000000-0000-0000-0000-000000000003');
 select pg_temp.espera_error($$select registrar_resultado((select id from juegos where nombre='Caricaturas'), array['00000000-0000-0000-0000-000000000002'::uuid])$$, 'Solo el árbitro');
 
 -- 3. Árbitro no puede premiarse a sí mismo
-select pg_temp.espera_error($$select registrar_resultado((select id from juegos where nombre='Lotería navideña'), array['00000000-0000-0000-0000-000000000003'::uuid])$$, 'ti mismo');
+select pg_temp.espera_error($$select registrar_resultado((select id from juegos where nombre='Lotería navideña'), array['00000000-0000-0000-0000-000000000003'::uuid])$$, 'a sí mismo');
 
 -- 4. Registro válido y doble registro bloqueado
 select registrar_resultado((select id from juegos where nombre='Lotería navideña'),
   array['00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000001']::uuid[]);
-select pg_temp.espera_error($$select registrar_resultado((select id from juegos where nombre='Lotería navideña'), array['00000000-0000-0000-0000-000000000004'::uuid])$$, 'ya se registró');
+select pg_temp.espera_error($$select registrar_resultado((select id from juegos where nombre='Lotería navideña'), array['00000000-0000-0000-0000-000000000004'::uuid])$$, 'ya quedó registrado');
 
 -- 5. Cada quien ve solo sus movimientos
 select pg_temp.como('00000000-0000-0000-0000-000000000002');
@@ -102,7 +102,7 @@ select pg_temp.espera_error($$select pujar(1, 11)$$, 'No te alcanza');
 
 -- 9. La TV no puede pujar
 select pg_temp.como('00000000-0000-0000-0000-000000000009');
-select pg_temp.espera_error($$select pujar(1, 11)$$, 'no puede pujar');
+select pg_temp.espera_error($$select pujar(1, 11)$$, 'no puede ofertar');
 
 -- 10. Nadie que no sea admin cierra antes de tiempo
 select pg_temp.como('00000000-0000-0000-0000-000000000003');

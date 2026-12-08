@@ -23,10 +23,14 @@ create table if not exists public.perfiles (
   nombre     text not null,
   apodo      text,
   emoji      text not null default '🎅',
+  foto_url   text,                             -- foto real (Supabase Storage, bucket "fotos")
   rol        text not null default 'jugador' check (rol in ('admin','jugador','pantalla')),
   participa  boolean not null default true,   -- false = no sale en ranking ni puede pujar (ej. la TV)
   creado_en  timestamptz not null default now()
 );
+
+-- Si ya tenías la tabla de antes, esto le agrega la columna de la foto
+alter table public.perfiles add column if not exists foto_url text;
 
 create table if not exists public.juegos (
   id           bigint generated always as identity primary key,
@@ -98,7 +102,7 @@ create table if not exists public.eventos (
 -- Ajustes generales (una sola fila)
 create table if not exists public.ajustes (
   id                 int primary key default 1 check (id = 1),
-  nombre_evento      text not null default 'Navidad en familia',
+  nombre_evento      text not null default 'Nochebuena en familia',
   segundos_subasta   int  not null default 60,
   antifrancotirador  int  not null default 10,  -- si alguien puja en los últimos N s, el reloj se extiende N s
   revelado           boolean not null default false  -- true = se publica el Navidad Wrapped
@@ -158,10 +162,11 @@ group by p.id;
 -- ---------------------------------------------------------------------
 
 -- Directorio para la pantalla de login (solo apodo y emoji, sin datos sensibles)
+drop function if exists public.directorio();
 create or replace function public.directorio()
-returns table (usuario text, apodo text, emoji text)
+returns table (usuario text, apodo text, emoji text, foto_url text)
 language sql stable security definer set search_path = public as $$
-  select usuario, coalesce(apodo, nombre), emoji from perfiles order by participa desc, nombre;
+  select usuario, coalesce(apodo, nombre), emoji, foto_url from perfiles order by participa desc, nombre;
 $$;
 
 -- Mi wallet
@@ -193,14 +198,14 @@ begin
   )
   select r.pos, r.id, r.n, r.e, (r.id = yo),
     case when r.id <> yo then null
-         when r.t_arriba is null and r.t_abajo is null then 'Nomás estás tú aquí 🤔'
-         when r.t_arriba is null and r.t_abajo = r.t then 'Empate en la punta 👀'
-         when r.t_arriba is null and (r.t - r.t_abajo) <= greatest(3, r.t * 0.1) then 'Vas hasta arriba… pero ya te andan pisando los talones'
-         when r.t_arriba is null then 'Vas hasta arriba y bien sobrado 😎'
-         when r.t_arriba = r.t then 'Vas parejo con alguien 🤝'
-         when (r.t_arriba - r.t) <= greatest(3, r.t_arriba * 0.1) then '¡Ya casi alcanzas al de arriba! Échale'
-         when (r.t_arriba - r.t) <= greatest(10, r.t_arriba * 0.3) then 'Al de arriba lo alcanzas con un buen juego'
-         else 'Está cañón alcanzar al de arriba, pero no imposible'
+         when r.t_arriba is null and r.t_abajo is null then 'Por ahora estás solo en la mesa'
+         when r.t_arriba is null and r.t_abajo = r.t then 'Empate en el primer lugar'
+         when r.t_arriba is null and (r.t - r.t_abajo) <= greatest(3, r.t * 0.1) then 'Vas en primero, pero muy de cerca te siguen'
+         when r.t_arriba is null then 'Vas en primero, con buena ventaja'
+         when r.t_arriba = r.t then 'Vas empatado con alguien'
+         when (r.t_arriba - r.t) <= greatest(3, r.t_arriba * 0.1) then 'Estás muy cerca del lugar de arriba'
+         when (r.t_arriba - r.t) <= greatest(10, r.t_arriba * 0.3) then 'Un buen juego y alcanzas el lugar de arriba'
+         else 'El lugar de arriba está lejos, pero la noche es larga'
     end
   from r order by r.pos, r.n;
 end $$;
@@ -220,17 +225,17 @@ declare
   medallas text[] := array['🥇','🥈','🥉'];
 begin
   select * into j from juegos where id = p_juego_id for update;  -- candado: evita doble registro
-  if not found then raise exception 'Ese juego no existe, ¿seguro?'; end if;
+  if not found then raise exception 'Ese juego no existe'; end if;
   if not (j.arbitro_id = yo or es_admin()) then
     raise exception 'Solo el árbitro de "%" puede registrar quién ganó', j.nombre;
   end if;
-  if j.estado = 'terminado' then raise exception '"%" ya se registró, ya no se vale cambiarlo', j.nombre; end if;
-  if coalesce(array_length(p_posiciones, 1), 0) = 0 then raise exception 'Pícale por lo menos al primer lugar'; end if;
+  if j.estado = 'terminado' then raise exception '"%" ya quedó registrado y no se puede cambiar', j.nombre; end if;
+  if coalesce(array_length(p_posiciones, 1), 0) = 0 then raise exception 'Elige por lo menos el primer lugar'; end if;
   if (select count(distinct x) from unnest(p_posiciones) x) <> array_length(p_posiciones, 1) then
-    raise exception 'Nel, nadie puede quedar en dos lugares';
+    raise exception 'Nadie puede quedar en dos lugares';
   end if;
   if yo = any(p_posiciones) then
-    raise exception 'Nel, no te puedes dar puntos a ti mismo 😏';
+    raise exception 'El árbitro no puede premiarse a sí mismo';
   end if;
 
   for i in 1 .. array_length(p_posiciones, 1) loop
@@ -271,29 +276,29 @@ declare
   disponible int;
 begin
   if not exists (select 1 from perfiles where id = yo and participa and rol <> 'pantalla') then
-    raise exception 'Esta cuenta no puede pujar (es la tele, ¿no?)';
+    raise exception 'Esta cuenta no puede ofertar';
   end if;
 
   select * into r from regalos where id = p_regalo_id for update;
   if not found then raise exception 'Ese regalo no existe'; end if;
   perform 1 from perfiles where id = yo for update;
 
-  if r.estado <> 'subasta_abierta' then raise exception 'Ese regalo todavía no está en remate'; end if;
+  if r.estado <> 'subasta_abierta' then raise exception 'Ese regalo todavía no está en subasta'; end if;
   if r.cierra_en is not null and clock_timestamp() >= r.cierra_en then
-    raise exception '¡Ya se cerró! Llegaste tarde';
+    raise exception 'La subasta ya cerró';
   end if;
 
   select monto, perfil_id into top_monto, top_perfil
   from pujas where regalo_id = r.id order by monto desc, creado_en asc limit 1;
 
-  if top_perfil = yo then raise exception 'Ya vas ganando tú, no te pujes solo 😅'; end if;
+  if top_perfil = yo then raise exception 'Ya vas ganando; no necesitas subirle'; end if;
 
   minimo := coalesce(top_monto + r.incremento_minimo, r.precio_minimo);
-  if p_monto < minimo then raise exception 'La puja mínima ahora es de % puntos, súbele', minimo; end if;
+  if p_monto < minimo then raise exception 'La puja mínima ahora es de % puntos', minimo; end if;
 
   disponible := _saldo_total(yo) - _comprometido(yo);
   if p_monto > disponible then
-    raise exception 'No te alcanza: traes % puntos libres', disponible;
+    raise exception 'No te alcanza: tienes % puntos libres', disponible;
   end if;
 
   insert into pujas (regalo_id, perfil_id, monto) values (r.id, yo, p_monto);
@@ -313,7 +318,7 @@ returns void
 language plpgsql security definer set search_path = public as $$
 declare r regalos%rowtype;
 begin
-  if not es_admin() then raise exception 'Solo el admin abre el remate'; end if;
+  if not es_admin() then raise exception 'Solo el admin abre la subasta'; end if;
   select * into r from regalos where id = p_regalo_id for update;
   if r.estado = 'vendido' then raise exception 'Ese regalo ya tiene dueño'; end if;
   update regalos
@@ -321,7 +326,7 @@ begin
          cierra_en = case when p_segundos is null or p_segundos <= 0 then null
                           else clock_timestamp() + make_interval(secs => p_segundos) end
    where id = r.id;
-  perform _evento('subasta', '🔨', '¡Se abre el remate de ' || r.nombre || '!');
+  perform _evento('subasta', '🔨', 'Comienza la subasta de ' || r.nombre || '!');
 end $$;
 
 -- Cerrar subasta. Lo puede hacer el admin en cualquier momento,
@@ -338,7 +343,7 @@ begin
   if not found then raise exception 'Ese regalo no existe'; end if;
   if r.estado <> 'subasta_abierta' then return json_build_object('ok', false, 'motivo', 'no_abierta'); end if;
   if not es_admin() and (r.cierra_en is null or clock_timestamp() < r.cierra_en) then
-    raise exception 'Solo el admin puede cerrar antes de tiempo, aguanta';
+    raise exception 'Solo el admin puede cerrar antes de tiempo';
   end if;
 
   select monto, perfil_id into top_monto, top_perfil
@@ -346,7 +351,7 @@ begin
 
   if top_perfil is null then
     update regalos set estado = 'disponible', cierra_en = null where id = r.id;
-    perform _evento('subasta', '🦗', r.nombre || ' se quedó sin pujas, ni quién lo pelara. Regresa al rato');
+    perform _evento('subasta', '🦗', r.nombre || ' se quedó sin ofertas; vuelve a la lista');
     return json_build_object('ok', true, 'vendido', false);
   end if;
 
@@ -368,7 +373,7 @@ begin
   if p_estado not in ('oculto','disponible') then raise exception 'Estado no permitido'; end if;
   update regalos set estado = p_estado, cierra_en = null
    where id = p_regalo_id and estado in ('oculto','disponible');
-  if not found then raise exception 'No se puede: o está en remate o ya se vendió'; end if;
+  if not found then raise exception 'No se puede: está en subasta o ya se vendió'; end if;
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -393,7 +398,7 @@ begin
   if p_puntos <= 0 then raise exception 'El bono debe ser positivo'; end if;
   insert into movimientos (perfil_id, tipo, puntos, nota, creado_por)
   select id, 'bono', p_puntos, p_nota, auth.uid() from perfiles where participa;
-  perform _evento('bono', '🌧️', '¡Lluvia de puntos! ' || p_puntos || ' pa'' todos: ' || p_nota);
+  perform _evento('bono', '🌧️', 'Regalo para todos: ' || p_puntos || ' puntos · ' || p_nota);
 end $$;
 
 -- "SAT navideño": cobra un % del saldo de cada quien (redondeado hacia abajo)
@@ -408,7 +413,7 @@ begin
          'SAT navideño (' || p_porcentaje || '%)', auth.uid()
   from perfiles
   where participa and floor((_saldo_total(id) - _comprometido(id)) * p_porcentaje / 100.0) >= 1;
-  perform _evento('impuesto', '🧾', 'Llegó el SAT navideño y se llevó el ' || p_porcentaje || '% de todos 😱');
+  perform _evento('impuesto', '🧾', 'El SAT navideño cobró el ' || p_porcentaje || '% a todos');
 end $$;
 
 create or replace function public.anular_movimiento(p_id bigint, p_motivo text)
@@ -440,7 +445,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not es_admin() then raise exception 'Solo admin'; end if;
   update ajustes set revelado = p_valor where id = 1;
-  if p_valor then perform _evento('wrapped', '🎬', 'Ya está el resumen de la noche. ¡Voltéense a la tele!'); end if;
+  if p_valor then perform _evento('wrapped', '🎬', 'El resumen de la noche está listo. Miren la pantalla'); end if;
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -452,7 +457,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare res json;
 begin
   if not (es_admin() or (select revelado from ajustes where id = 1)) then
-    raise exception 'El resumen todavía es secreto 🤫';
+    raise exception 'El resumen todavía es secreto';
   end if;
 
   with gente as (
@@ -547,7 +552,7 @@ grant  update (nombre, descripcion, emoji, imagen_url, precio_minimo, incremento
 revoke update on public.ajustes from anon, authenticated;
 grant  update (nombre_evento, segundos_subasta, antifrancotirador) on public.ajustes to authenticated;
 revoke update on public.perfiles from anon, authenticated;
-grant  update (nombre, apodo, emoji, rol, participa) on public.perfiles to authenticated;
+grant  update (nombre, apodo, emoji, foto_url, rol, participa) on public.perfiles to authenticated;
 
 -- Nadie (ni anon ni authenticated) puede tocar el libro ni las pujas por fuera
 revoke insert, update, delete, truncate on public.movimientos, public.pujas, public.eventos from anon, authenticated;

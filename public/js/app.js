@@ -4,7 +4,7 @@
 //                   #/recibo  #/wrapped  #/tv  #/admin[/tab]  #/mas
 // =====================================================================
 import { confeti, sonido, vibrar, contar, inclinar, flip } from './fx.js';
-import { icono, colorDe, papelPicado } from './ui.js';
+import { icono, retrato, recordarFotos, romano, ordinal } from './ui.js';
 
 const C = (window.CONFIG ||= {});
 const params = new URLSearchParams(location.search);
@@ -47,7 +47,7 @@ function toast(msg, tipo = 'info') {
   setTimeout(() => t.classList.add('fuera'), 3200);
   setTimeout(() => t.remove(), 3700);
 }
-function confirmar(html, si = 'Sí, dale', no = 'Mejor no') {
+function confirmar(html, si = 'Sí', no = 'Cancelar') {
   return new Promise((ok) => {
     const m = document.createElement('div');
     m.className = 'modal';
@@ -65,12 +65,23 @@ const encabezado = (titulo, sub = '', derecha = '') => `
   <header class="top"><div><h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${derecha}</header>`;
 const nav = (activo) => yo?.rol === 'pantalla' ? '' : `
   <nav class="tabbar" aria-label="Secciones">
-    ${[['', 'cartera', 'Cartera'], ['ranking', 'podio', 'Quién va'], ['subasta', 'martillo', 'Remate'], ['mas', 'mas', 'Más']]
+    ${[['', 'cartera', 'Cartera'], ['ranking', 'podio', 'La mesa'], ['subasta', 'martillo', 'Subasta'], ['mas', 'mas', 'Más']]
       .map(([r, i, t]) => `<a href="#/${r}" class="${activo === r ? 'on' : ''}" ${activo === r ? 'aria-current="page"' : ''}>${icono(i)}<span>${t}</span></a>`).join('')}
   </nav>`;
 
-// Mini carta de lotería con la cara de alguien
-const carta = (p, extra = '') => `<span class="carta-mini ${extra}" style="--c:${colorDe(p.id || p.perfil_id || p.usuario)}"><span>${h(p.emoji)}</span></span>`;
+// Esfera del árbol con la foto de alguien (o sus iniciales)
+const esfera = (p, clase = '') => `<span class="esfera ${clase}"><i class="esf-cap" aria-hidden="true"></i>${retrato(p)}</span>`;
+const logo = (clase = '') => `<div class="logo ${clase}"><span>Banco del</span><strong>Bolo</strong></div>`;
+
+// Recorta la foto en cuadrado (centrada) y la deja de 480 px en JPG: pesa ~40 KB
+async function achicarFoto(archivo, lado = 480) {
+  const img = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
+  const m = Math.min(img.width, img.height);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = lado;
+  cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado);
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('sin imagen'))), 'image/jpeg', 0.85));
+}
 
 // ---------------------------------------------------------------- router
 const rutas = {
@@ -85,7 +96,7 @@ async function router() {
   if (yo.rol === 'pantalla' && ruta !== 'tv' && ruta !== 'wrapped') return (location.hash = '#/tv');
   document.body.dataset.ruta = ruta || 'inicio';
   try { await (rutas[ruta] || vInicio)(arg); }
-  catch (e) { app.innerHTML = `<div class="vacio">Algo tronó: ${h(e.message)}<br><a href="#/">Regresar a mi cartera</a></div>`; }
+  catch (e) { app.innerHTML = `<div class="vacio">Algo salió mal: ${h(e.message)}<br><a href="#/">Volver a mi cartera</a></div>`; }
   window.scrollTo?.(0, 0);
 }
 
@@ -106,7 +117,7 @@ async function vigilarMiDinero(tablas) {
     const s = await api.miSaldo();
     if (ultimoTotal != null && s.total > ultimoTotal) {
       sonido.moneda(); vibrar([60, 40, 120]); confeti(80);
-      toast(`¡Te cayeron ${s.total - ultimoTotal} puntos!`, 'ok');
+      toast(`Te llegaron ${s.total - ultimoTotal} puntos`, 'ok');
     }
     ultimoTotal = s.total;
   }
@@ -115,7 +126,7 @@ async function vigilarMiDinero(tablas) {
     for (const r of abiertos) {
       const [top] = await api.pujas(r.id);
       const voy = top?.perfil_id === yo.id;
-      if (liderando.get(r.id) && !voy) { sonido.superado(); vibrar([200, 80, 200]); toast(`¡Te la volaron! Alguien le subió a ${r.nombre}`, 'error'); }
+      if (liderando.get(r.id) && !voy) { sonido.superado(); vibrar([200, 80, 200]); toast(`Alguien superó tu oferta por ${r.nombre}`, 'error'); }
       liderando.set(r.id, voy);
     }
   }
@@ -126,13 +137,15 @@ async function vLogin() {
   document.body.dataset.ruta = 'login';
   const u = params.get('u');
   const dir = await api.directorio();
+  recordarFotos(dir);
   const elegido = dir.find((d) => d.usuario === u);
   if (!elegido) {
     app.innerHTML = `
       <section class="login">
-        <div class="rotulo"><span>Banco del</span><strong>Bolo</strong></div>
-        <p class="sub">Los puntos de la posada se guardan aquí. ¿Quién eres? Pícale a tu cara.</p>
-        <div class="caras">${dir.map((d) => `<a class="cara" href="?u=${encodeURIComponent(d.usuario)}${usarDemo ? '&demo' : ''}">${carta(d)}<b>${h(d.apodo)}</b></a>`).join('')}</div>
+        ${logo()}
+        <p class="linea">Nochebuena</p>
+        <p class="sub">Los puntos de la noche se guardan aquí. ¿Quién eres?</p>
+        <div class="caras">${dir.map((d) => `<a class="cara" href="?u=${encodeURIComponent(d.usuario)}${usarDemo ? '&demo' : ''}">${retrato(d)}<b>${h(d.apodo)}</b></a>`).join('')}</div>
         ${usarDemo ? '<p class="nota">Modo demo: cualquier PIN entra</p>' : ''}
       </section>`;
     return;
@@ -140,9 +153,9 @@ async function vLogin() {
   let pin = '';
   app.innerHTML = `
     <section class="login">
-      ${carta(elegido, 'grande')}
-      <h2 class="hola">¿Qué onda, ${h(elegido.apodo)}?</h2>
-      <p class="sub">Pon tu PIN de 4 números</p>
+      ${esfera(elegido, 'grande')}
+      <h2 class="hola oro">${h(elegido.apodo)}</h2>
+      <p class="sub">Escribe tu PIN de 4 números</p>
       <div class="pin-puntos" aria-live="polite">${'<i></i>'.repeat(4)}</div>
       <div class="teclado">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => `<button data-k="${k}" ${k === '' ? 'disabled aria-hidden="true"' : ''} aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>
       <a class="nota" href="${location.pathname}${SUF}">No soy yo</a>
@@ -159,6 +172,7 @@ async function vLogin() {
       const p = await intenta(() => api.login(elegido.usuario, pin));
       if (!p) { $('.pin-puntos').classList.add('tiembla'); setTimeout(() => { $('.pin-puntos').classList.remove('tiembla'); pin = ''; pinta(); }, 500); return; }
       yo = p; sonido.campanas();
+      recordarFotos(await api.perfiles().catch(() => []));
       history.replaceState(null, '', location.pathname + SUF + (yo.rol === 'pantalla' ? '#/tv' : '#/'));
       router();
     }
@@ -173,37 +187,33 @@ async function vInicio() {
   const mio = ranking.find((r) => r.soy_yo);
   const misJuegos = juegos.filter((j) => j.arbitro_id === yo.id && j.estado !== 'terminado');
   const vivo = regalos.find((r) => r.estado === 'subasta_abierta');
-  const numCarta = (hashCode(yo.id) % 54) + 1;
   let visible = sessionStorage.getItem('saldo-visible') === '1';
 
   app.innerHTML = `
-    ${encabezado(`¿Qué onda, ${h(nombreDe(yo))}?`, h(aj.nombre_evento), `<button class="icono" id="salir" aria-label="Salir">${icono('salir')}</button>`)}
-    <div class="escena"><div class="loteria" id="tarjeta" style="--c:${colorDe(yo.id)}">
-      <div class="lot-num">${numCarta}</div>
-      <div class="lot-campo"><span class="lot-emoji">${h(yo.emoji)}</span></div>
-      <div class="lot-nombre">${h(nombreDe(yo))}</div>
-    </div></div>
+    <header class="cab-inicio">${logo('chico')}<button class="icono" id="salir" aria-label="Salir">${icono('salir')}</button></header>
+    <div class="colgante" id="tarjeta"><i class="hilo" aria-hidden="true"></i>${esfera(yo, 'grande')}</div>
+    <h1 class="mi-nombre oro">${h(nombreDe(yo))}</h1>
+    <p class="mi-lugar">${mio ? `${ordinal(mio.posicion)} lugar de la noche` : h(aj.nombre_evento)}</p>
 
-    <button class="traes" id="saldo" aria-pressed="${visible}">
-      <span class="traes-et">Traes</span>
-      <span class="traes-num"><b id="num">•••</b> puntos</span>
-      <span class="traes-tip" id="tip"></span>
+    <button class="saldo" id="saldo" aria-pressed="${visible}">
+      <span class="saldo-et">Tus puntos<small id="tip"></small></span>
+      <b class="oro" id="num">• • •</b>
     </button>
 
     <a class="lugar" href="#/ranking">
-      <span class="lugar-num">${mio?.posicion ?? '–'}<small>de ${ranking.length}</small></span>
-      <span class="lugar-txt"><b>Tu lugar en la tabla</b>${h(mio?.pista || '')}</span>
+      <span class="lugar-num oro">${mio ? romano(mio.posicion) : '–'}</span>
+      <span class="lugar-txt"><b>La mesa de honor</b>${h(mio?.pista || '')}</span>
       ${icono('flecha')}
     </a>
 
     <div class="acciones">
-      ${vivo ? `<a class="accion vivo" href="#/subasta">${icono('martillo')}<span>Hay remate en vivo<small>${h(vivo.nombre)}</small></span></a>` : ''}
-      ${misJuegos.length ? `<a class="accion juez" href="#/arbitro">${icono('silbato')}<span>Te toca de árbitro<small>${misJuegos.map((j) => h(j.nombre)).join(', ')}</small></span></a>` : ''}
-      ${aj.revelado ? `<a class="accion resumen" href="#/wrapped">${icono('estrella')}<span>Ya salió el resumen de la noche</span></a>` : ''}
+      ${vivo ? `<a class="accion vivo" href="#/subasta">${icono('martillo')}<span>Subasta en curso<small>${h(vivo.nombre)}</small></span></a>` : ''}
+      ${misJuegos.length ? `<a class="accion" href="#/arbitro">${icono('silbato')}<span>Te toca ser árbitro<small>${misJuegos.map((j) => h(j.nombre)).join(', ')}</small></span></a>` : ''}
+      ${aj.revelado ? `<a class="accion" href="#/wrapped">${icono('estrella')}<span>El resumen de la noche está listo</span></a>` : ''}
     </div>
 
-    <h2 class="titulo">Lo que te ha caído y lo que has gastado</h2>
-    <ul class="movs">${movs.length ? movs.map(filaMov).join('') : '<li class="vacio">Todavía no te cae nada. ¡A jugar!</li>'}</ul>
+    <h2 class="titulo">Tus movimientos</h2>
+    <ul class="movs">${movs.length ? movs.map(filaMov).join('') : '<li class="vacio">Todavía no tienes movimientos. Los juegos están por empezar.</li>'}</ul>
     ${nav('')}`;
 
   const pintaSaldo = () => {
@@ -213,14 +223,14 @@ async function vInicio() {
     if (visible) {
       contar(el, saldo.total);
       $('#tip').textContent = saldo.comprometido
-        ? `${n(saldo.disponible)} libres pa' pujar · ${n(saldo.comprometido)} apartados en el remate`
-        : 'Toca otra vez pa\' esconderlo';
-    } else { el.textContent = '•••'; el.dataset.valor = 0; $('#tip').textContent = 'Toca pa\' ver cuánto traes (que no se asomen)'; }
+        ? `${n(saldo.disponible)} libres · ${n(saldo.comprometido)} apartados en la subasta`
+        : 'Toca para ocultarlos';
+    } else { el.textContent = '• • •'; el.dataset.valor = 0; $('#tip').textContent = 'Toca para mostrarlos'; }
   };
   pintaSaldo();
   $('#saldo').onclick = () => { visible = !visible; sessionStorage.setItem('saldo-visible', visible ? '1' : '0'); sonido.tic(); pintaSaldo(); };
   $('#salir').onclick = async () => {
-    if (await confirmar('<h3>¿Ya te vas?</h3><p>Para volver a entrar necesitas tu PIN.</p>', 'Sí, salir')) {
+    if (await confirmar('<h3>¿Cerrar sesión?</h3><p>Para volver a entrar necesitas tu PIN.</p>', 'Cerrar sesión')) {
       await api.logout(); yo = null; location.hash = ''; location.search = SUF;
     }
   };
@@ -236,17 +246,24 @@ const filaMov = (m) => `
 // ---------------------------------------------------------------- QUIÉN VA ARRIBA
 async function vRanking() {
   app.innerHTML = `
-    ${encabezado('¿Quién va arriba?', 'Aquí nomás se ve el orden. Cuánto trae cada quien, eso sí es secreto.')}
+    ${encabezado('La mesa de honor', 'Solo se muestra el orden. Los puntos de cada quien son secretos.')}
     <div id="rk"></div>
     ${nav('ranking')}`;
   const pinta = async (animar) => {
     const r = await api.ranking();
     const caja = $('#rk');
     const html = () => {
-      caja.innerHTML = `<ol class="tabla-rk">${r.map((x) => `
-        <li data-k="${x.perfil_id}" class="${x.soy_yo ? 'yo' : ''} ${x.posicion <= 3 ? 'top' : ''}">
-          <span class="pos">${x.posicion}</span>${carta(x)}
-          <div><b>${h(x.nombre)}${x.soy_yo ? ' (tú)' : ''}</b>${x.pista ? `<small>${h(x.pista)}</small>` : ''}</div>
+      const podio = r.filter((x) => x.posicion <= 3).slice(0, 3);
+      const orden = [podio.find((x) => x.posicion === 2), podio.find((x) => x.posicion === 1), podio.find((x) => x.posicion === 3)].filter(Boolean);
+      const mio = r.find((x) => x.soy_yo);
+      caja.innerHTML = `
+        ${r.length >= 3 ? `<div class="arbol" aria-hidden="true"><i class="guirnalda"></i>${orden.map((x) => `
+          <div class="colgado p${x.posicion} ${x.soy_yo ? 'yo' : ''}"><i class="hilo"></i>${esfera(x)}<b>${h(x.nombre)}</b><span class="oro">${romano(x.posicion)}</span></div>`).join('')}</div>` : ''}
+        ${mio?.pista ? `<p class="pista">${h(mio.pista)}</p>` : ''}
+        <ol class="mesa">${r.map((x) => `
+        <li data-k="${x.perfil_id}" class="${x.soy_yo ? 'yo' : ''}">
+          <i class="pos">${romano(x.posicion)}</i>${retrato(x)}
+          <b>${h(x.nombre)}</b>${x.soy_yo ? '<small>tú</small>' : ''}
         </li>`).join('')}</ol>`;
     };
     animar ? flip(caja, html) : html();
@@ -267,11 +284,11 @@ async function vSubasta(idFoco) {
     abiertos.forEach((r) => liderando.set(r.id, pujasPor[r.id][0]?.perfil_id === yo.id));
 
     app.innerHTML = `
-      ${encabezado(idFoco ? 'Regalo misterioso' : 'El remate', saldo ? `Traes <b>${n(saldo.disponible)}</b> puntos libres pa' pujar` : '', idFoco ? `<a class="icono" href="#/subasta" aria-label="Ver todos">${icono('cerrar')}</a>` : '')}
+      ${encabezado(idFoco ? 'Regalo misterioso' : 'La subasta', saldo ? `Tienes <b>${n(saldo.disponible)}</b> puntos libres para ofertar` : '', idFoco ? `<a class="icono" href="#/subasta" aria-label="Ver todos">${icono('cerrar')}</a>` : '')}
       ${abiertos.map((r) => tarjetaSubasta(r, pujasPor[r.id], quien, saldo)).join('')}
-      ${!abiertos.length && !idFoco ? '<div class="vacio">Ahorita no hay nada en remate. Cuando el admin abra uno, aquí sale en vivo.</div>' : ''}
-      ${grupo('Lo que sigue', lista.filter((r) => r.estado === 'disponible'), (r) => `Sale en ${n(r.precio_minimo)}`)}
-      ${grupo('Ya tienen dueño', lista.filter((r) => r.estado === 'vendido'), (r) => `${h(nombreDe(quien(r.ganador_id)))} · ${n(r.precio_final)}`)}
+      ${!abiertos.length && !idFoco ? '<div class="vacio">No hay ninguna subasta abierta. Cuando empiece una, aparece aquí al instante.</div>' : ''}
+      ${grupo('Próximos regalos', lista.filter((r) => r.estado === 'disponible'), (r) => `Desde ${n(r.precio_minimo)} puntos`)}
+      ${grupo('Ya tienen dueño', lista.filter((r) => r.estado === 'vendido'), (r) => `${h(nombreDe(quien(r.ganador_id)))} · ${n(r.precio_final)} puntos`)}
       ${nav('subasta')}`;
 
     $$('[data-pujar]').forEach((b) => b.onclick = async () => {
@@ -280,7 +297,7 @@ async function vSubasta(idFoco) {
       b.disabled = true;
       const r = await intenta(() => api.pujar(rid, monto));
       b.disabled = false;
-      if (r) { sonido.puja(); vibrar(40); toast(`Pujaste ${n(monto)}. Ahora a cruzar los dedos`, 'ok'); }
+      if (r) { sonido.puja(); vibrar(40); toast(`Ofertaste ${n(monto)} puntos. Suerte`, 'ok'); }
     });
     clearInterval(timer);
     timer = setInterval(() => $$('[data-cierra]').forEach(tickReloj), 250);
@@ -292,7 +309,7 @@ async function vSubasta(idFoco) {
 function grupo(titulo, items, extra) {
   if (!items.length) return '';
   return `<h2 class="titulo">${titulo}</h2><div class="mini-regalos">${items.map((r) => `
-    <a class="mini" href="#/regalo/${r.id}"><span class="mini-em">${h(r.emoji)}</span><b>${h(r.nombre)}</b><small>${extra(r)}</small></a>`).join('')}</div>`;
+    <a class="mini" href="#/regalo/${r.id}"><span class="mini-em" aria-hidden="true">${h(r.emoji)}</span><b>${h(r.nombre)}</b><small>${extra(r)}</small></a>`).join('')}</div>`;
 }
 function tarjetaSubasta(r, pujas, quien, saldo) {
   const top = pujas[0];
@@ -303,21 +320,21 @@ function tarjetaSubasta(r, pujas, quien, saldo) {
   return `
     <article class="remate ${voy ? 'ganando' : ''}">
       <div class="rem-cab">
-        <span class="rem-emoji">${h(r.emoji)}</span>
+        <span class="rem-emoji" aria-hidden="true">${h(r.emoji)}</span>
         <div><span class="en-vivo">En vivo</span><h2>${h(r.nombre)}</h2><p>${h(r.descripcion || 'Nadie sabe qué es')}</p></div>
       </div>
       ${r.cierra_en ? `<div class="cuenta" data-cierra="${r.cierra_en}" data-regalo="${r.id}"><span class="cuenta-txt">Se cierra en</span><b>–</b><div class="cuenta-barra"><i></i></div></div>` : ''}
       <div class="rem-puja">
-        <span>${top ? 'Va en' : 'Sale en'}</span>
-        <strong>${n(top ? top.monto : r.precio_minimo)}</strong>
-        <em>${top ? (voy ? '¡Vas ganando tú!' : `Va ganando ${h(nombreDe(lider))}`) : 'Nadie le ha entrado. ¿Tú?'}</em>
+        <span>${top ? 'Oferta más alta' : 'Precio de salida'}</span>
+        <strong class="oro">${n(top ? top.monto : r.precio_minimo)}</strong>
+        <em>${top ? (voy ? 'Vas ganando tú' : `${retrato(lider || {})} Va ganando ${h(nombreDe(lider))}`) : 'Nadie ha ofertado todavía'}</em>
       </div>
       ${saldo && !voy ? `
         <div class="rem-botones">
-          ${opciones.map((m) => `<button class="btn" data-regalo="${r.id}" data-pujar="${m}">Le subo a ${m}</button>`).join('')}
-          <div class="otro"><label class="sr" for="monto-${r.id}">Otra cantidad</label><input id="monto-${r.id}" type="number" inputmode="numeric" min="${minimo}" placeholder="Otra cantidad"><button class="btn sec" data-regalo="${r.id}" data-pujar="">Pujar</button></div>
+          ${opciones.map((m) => `<button class="btn" data-regalo="${r.id}" data-pujar="${m}">Ofrecer ${m}</button>`).join('')}
+          <div class="otro"><label class="sr" for="monto-${r.id}">Otra cantidad</label><input id="monto-${r.id}" type="number" inputmode="numeric" min="${minimo}" placeholder="Otra cantidad"><button class="btn sec" data-regalo="${r.id}" data-pujar="">Ofrecer</button></div>
         </div>
-        ${!opciones.length ? `<p class="nota">No te alcanza para la mínima (${n(minimo)}). Ni modo, al que sigue.</p>` : ''}` : ''}
+        ${!opciones.length ? `<p class="nota">No te alcanza para la oferta mínima (${n(minimo)}). Habrá más regalos.</p>` : ''}` : ''}
       ${pujas.length ? `<ul class="historial">${pujas.slice(0, 5).map((p) => `<li><span>${h(nombreDe(quien(p.perfil_id)))}</span><b>${n(p.monto)}</b><small>${hace(p.creado_en)}</small></li>`).join('')}</ul>` : ''}
     </article>`;
 }
@@ -344,7 +361,7 @@ function celebrarVenta(r) {
   sonido.martillo();
   const soyYo = r.ganador === nombreDe(yo);
   if (soyYo) { confeti(160); vibrar([100, 50, 100, 50, 300]); }
-  toast(soyYo ? `¡Es tuyo! Te costó ${n(r.monto)} puntos` : `¡Vendido! Se lo lleva ${r.ganador} por ${n(r.monto)}`, soyYo ? 'ok' : 'info');
+  toast(soyYo ? `Es tuyo, por ${n(r.monto)} puntos` : `Vendido a ${r.ganador} por ${n(r.monto)} puntos`, soyYo ? 'ok' : 'info');
 }
 
 // ---------------------------------------------------------------- ÁRBITRO
@@ -355,38 +372,38 @@ async function vArbitro(idJuego) {
   const quien = (id) => perfiles.find((p) => p.id === id);
   if (!juego) {
     app.innerHTML = `
-      ${encabezado('Árbitro', 'Tú dices quién ganó. Con honestidad, eh.')}
+      ${encabezado('Árbitro', 'Tú registras quién ganó cada juego.')}
       ${mios.length ? `<div class="juegos">${mios.map((j) => `
         <a class="juego ${j.estado}" href="${j.estado === 'terminado' ? '#/arbitro' : `#/arbitro/${j.id}`}">
-          <span class="juego-em">${h(j.emoji)}</span>
+          <span class="juego-em" aria-hidden="true">${h(j.emoji)}</span>
           <span><b>${h(j.nombre)}</b><small>${j.estado === 'terminado' ? 'Ya quedó registrado' : `Árbitro: ${h(nombreDe(quien(j.arbitro_id)))}`}</small></span>
-          <em>${Object.values(j.tabla_puntos).join(' / ')}</em>
-        </a>`).join('')}</div>` : '<div class="vacio">No te tocó arbitrar nada. A jugar se ha dicho.</div>'}
+          <em class="oro">${Object.values(j.tabla_puntos).join(' · ')}</em>
+        </a>`).join('')}</div>` : '<div class="vacio">Esta noche no te toca ser árbitro. A disfrutar.</div>'}
       ${nav('mas')}`;
     vista.refrescar = (t) => t.has('juegos') && vArbitro();
     return;
   }
   if (juego.estado === 'terminado') { toast('Ese juego ya quedó registrado', 'info'); location.hash = '#/arbitro'; return; }
   if (!(juego.arbitro_id === yo.id || yo.rol === 'admin')) {
-    app.innerHTML = `<div class="vacio">El árbitro de ${h(juego.nombre)} es ${h(nombreDe(quien(juego.arbitro_id)))}, no tú.<br><a href="#/">Regresar a mi cartera</a></div>`; return;
+    app.innerHTML = `<div class="vacio">El árbitro de ${h(juego.nombre)} es ${h(nombreDe(quien(juego.arbitro_id)))}.<br><a href="#/">Volver a mi cartera</a></div>`; return;
   }
 
   const lugares = Object.keys(juego.tabla_puntos).length;
   const elegidos = [];
   const candidatos = perfiles.filter((p) => p.participa && p.id !== yo.id);
   app.innerHTML = `
-    ${encabezado(`${h(juego.nombre)}`, 'Pícale en orden: primero, segundo, tercero', `<a class="icono" href="#/arbitro" aria-label="Regresar">${icono('cerrar')}</a>`)}
-    <div class="tabla-pts">${Object.entries(juego.tabla_puntos).map(([l, p]) => `<span>${l}.º lugar<b>+${p}</b></span>`).join('')}</div>
-    <div class="caras elegir">${candidatos.map((p) => `<button class="cara" data-id="${p.id}" aria-pressed="false"><i class="lugar-ficha"></i>${carta(p)}<b>${h(nombreDe(p))}</b></button>`).join('')}</div>
-    <p class="nota">Tú no sales porque el árbitro no se puede premiar. Ni modo.</p>
-    <button class="btn grande" id="registrar" disabled>Registrar quién ganó</button>
+    ${encabezado(`${h(juego.nombre)}`, 'Toca a los ganadores en orden: primero, segundo, tercero', `<a class="icono" href="#/arbitro" aria-label="Regresar">${icono('cerrar')}</a>`)}
+    <div class="tabla-pts">${Object.entries(juego.tabla_puntos).map(([l, p]) => `<span>${ordinal(Number(l))} lugar<b class="oro">+${p}</b></span>`).join('')}</div>
+    <div class="caras elegir">${candidatos.map((p) => `<button class="cara" data-id="${p.id}" aria-pressed="false"><i class="lugar-ficha"></i>${retrato(p)}<b>${h(nombreDe(p))}</b></button>`).join('')}</div>
+    <p class="nota">Tú no apareces porque el árbitro no puede premiarse.</p>
+    <button class="btn grande" id="registrar" disabled>Registrar ganadores</button>
     ${nav('mas')}`;
   const pinta = () => {
     $$('.elegir .cara').forEach((b) => {
       const i = elegidos.indexOf(b.dataset.id);
       b.classList.toggle('on', i >= 0);
       b.setAttribute('aria-pressed', i >= 0);
-      b.querySelector('.lugar-ficha').textContent = i >= 0 ? `${i + 1}.º` : '';
+      b.querySelector('.lugar-ficha').textContent = i >= 0 ? romano(i + 1) : '';
     });
     $('#registrar').disabled = !elegidos.length;
   };
@@ -394,13 +411,13 @@ async function vArbitro(idJuego) {
     const b = e.target.closest('.cara'); if (!b) return;
     const i = elegidos.indexOf(b.dataset.id);
     if (i >= 0) elegidos.splice(i, 1); else if (elegidos.length < lugares) elegidos.push(b.dataset.id);
-    else toast(`Nomás se premian ${lugares} lugares`, 'info');
+    else toast(`Solo se premian ${lugares} lugares`, 'info');
     sonido.tic(); pinta();
   };
   $('#registrar').onclick = async () => {
-    const resumen = elegidos.map((id, i) => `<li><span>${i + 1}.º ${h(nombreDe(quien(id)))}</span><b>+${juego.tabla_puntos[i + 1]}</b></li>`).join('');
-    if (!(await confirmar(`<h3>¿Así quedó?</h3><ul class="resumen">${resumen}</ul><p class="nota">Ya registrado no se puede cambiar (nomás el admin lo puede anular).</p>`, 'Sí, así quedó', 'Déjame ver'))) return;
-    if (await intenta(() => api.registrarResultado(juego.id, elegidos), 'Listo, ya se repartieron los puntos')) {
+    const resumen = elegidos.map((id, i) => `<li><span>${romano(i + 1)} · ${h(nombreDe(quien(id)))}</span><b>+${juego.tabla_puntos[i + 1]}</b></li>`).join('');
+    if (!(await confirmar(`<h3>¿Así quedó?</h3><ul class="resumen">${resumen}</ul><p class="nota">Una vez registrado no se puede cambiar; solo el admin puede anularlo.</p>`, 'Registrar', 'Revisar'))) return;
+    if (await intenta(() => api.registrarResultado(juego.id, elegidos), 'Listo, los puntos ya se repartieron')) {
       confeti(); sonido.campanas(); location.hash = '#/arbitro';
     }
   };
@@ -410,21 +427,21 @@ async function vArbitro(idJuego) {
 async function vMas() {
   const aj = await api.ajustes();
   app.innerHTML = `
-    ${encabezado('Más cosas', h(aj.nombre_evento))}
+    ${encabezado('Más', h(aj.nombre_evento))}
     <div class="lista-mas">
       <a href="#/arbitro">${icono('silbato')}<span>Árbitro<small>Registrar quién ganó un juego</small></span></a>
       <a href="#/recibo">${icono('recibo')}<span>Mi recibo de nómina<small>Percepciones, deducciones y el SAT navideño</small></span></a>
       ${aj.revelado || yo.rol === 'admin'
-        ? `<a href="#/wrapped">${icono('estrella')}<span>El resumen de la noche<small>Quién fue el MVP, quién el codo…</small></span></a>`
-        : `<div class="off">${icono('candado')}<span>El resumen de la noche<small>Se destapa al final de la posada</small></span></div>`}
-      <a href="#/tv">${icono('tele')}<span>Modo tele<small>Para proyectar en la sala</small></span></a>
-      ${yo.rol === 'admin' ? `<a href="#/admin">${icono('panel')}<span>Panel del admin<small>Juegos, remate, puntos y QR</small></span></a>` : ''}
-      <button id="instalar">${icono('instalar')}<span>Ponerla como app<small>En la pantalla de inicio de tu cel</small></span></button>
+        ? `<a href="#/wrapped">${icono('estrella')}<span>El resumen de la noche<small>La estrella de la noche, el más espléndido…</small></span></a>`
+        : `<div class="off">${icono('candado')}<span>El resumen de la noche<small>Se revela al final de la noche</small></span></div>`}
+      <a href="#/tv">${icono('tele')}<span>Modo pantalla<small>Para proyectar en la sala</small></span></a>
+      ${yo.rol === 'admin' ? `<a href="#/admin">${icono('panel')}<span>Panel del admin<small>Juegos, subasta, puntos, fotos y QR</small></span></a>` : ''}
+      <button id="instalar">${icono('instalar')}<span>Instalar como app<small>En la pantalla de inicio de tu celular</small></span></button>
     </div>
     ${nav('mas')}`;
   $('#instalar').onclick = () => {
     if (window.__instalar) { window.__instalar.prompt(); return; }
-    confirmar('<h3>Ponla como app</h3><p><b>iPhone:</b> en Safari, botón Compartir → “Agregar a inicio”.</p><p><b>Android:</b> en Chrome, menú ⋮ → “Instalar app”.</p>', 'Va', 'Cerrar');
+    confirmar('<h3>Instálala como app</h3><p><b>iPhone:</b> en Safari, botón Compartir → “Agregar a inicio”.</p><p><b>Android:</b> en Chrome, menú ⋮ → “Instalar app”.</p>', 'Entendido', 'Cerrar');
   };
 }
 
@@ -469,31 +486,28 @@ async function vRecibo() {
     ${nav('mas')}`;
 }
 
-// ---------------------------------------------------------------- EL RESUMEN (Wrapped como cartas de lotería)
+// ---------------------------------------------------------------- EL RESUMEN DE LA NOCHE
 async function vWrapped() {
-  const [w, aj] = await Promise.all([api.wrapped(), api.ajustes()]);
-  const cartaW = (num, titulo, p, linea, color) => `
-    <div class="w-carta" style="--c:${color}">
-      <div class="lot-num">${num}</div>
-      <div class="lot-campo"><span class="lot-emoji">${h(p.emoji)}</span></div>
-      <div class="lot-nombre">${titulo}</div>
-    </div>
-    <h2 class="w-quien">${h(p.nombre)}</h2><p class="w-linea">${linea}</p>`;
+  const [w, aj, perfiles] = await Promise.all([api.wrapped(), api.ajustes(), api.perfiles().catch(() => [])]);
+  recordarFotos(perfiles);
+  const premio = (titulo, p, linea, emoji) => `
+    <div class="w-premio"><div class="colgante"><i class="hilo"></i>${emoji ? `<span class="esfera grande"><i class="esf-cap" aria-hidden="true"></i><span class="retrato sin emo" aria-hidden="true">${h(emoji)}</span></span>` : esfera(p, 'grande')}</div>
+    <p class="w-titulo">${titulo}</p><h2 class="w-quien oro">${h(p.nombre)}</h2><p class="w-linea">${linea}</p></div>`;
   const slides = [
-    `<div class="w-intro"><div class="rotulo"><span>El resumen de</span><strong>la noche</strong></div><p>${h(aj.nombre_evento)}. Toca para ir pasando las cartas.</p></div>`,
-    `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} juegos, y hubo ${w.totales.pujas} pujas en el remate.</p></div>`,
-    w.mvp && cartaW(1, 'El MVP', w.mvp, `Ganó ${n(w.mvp.valor)} puntos en ${w.mvp.premios} juegos. Ni quién le dijera nada.`, '#FFB81C'),
-    w.remontada && cartaW(2, 'La remontada', w.remontada, `Subió ${w.remontada.valor} lugares desde su peor momento. Nunca se rajó.`, '#7BC043'),
-    w.gastador && cartaW(3, 'El espléndido', w.gastador, `Se gastó ${n(w.gastador.valor)} puntos en el remate. Billetera abierta.`, '#E5197E'),
-    w.tacano && cartaW(4, 'El codo', w.tacano, `Se quedó con ${n(w.tacano.valor)} puntos sin gastar. ¿Pa' qué los guardas?`, '#12A3A3'),
-    w.regalo && cartaW(5, 'El más peleado', w.regalo, `${w.regalo.valor} pujas. Casi se agarran de las greñas.`, '#FF6B1A'),
-    w.pujador && cartaW(6, 'El dedo veloz', w.pujador, `Pujó ${w.pujador.valor} veces. No soltaba el cel.`, '#7A3DB8'),
-    `<div class="w-final"><div class="rotulo"><strong>¡Lotería!</strong></div><p>Ahora sí, los números de cada quien:</p>
-      <ol class="w-tabla">${w.tabla.map((g) => `<li><span>${h(g.emoji)} ${h(g.nombre)}</span><small>ganó ${g.ganado} · gastó ${g.gastado}</small><b>${g.saldo}</b></li>`).join('')}</ol>
-      <p>¡Feliz Navidad, familia!</p></div>`,
+    `<div class="w-intro">${logo()}<p class="w-script">El resumen de la noche</p><p>${h(aj.nombre_evento)}. Toca para continuar.</p></div>`,
+    `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante oro">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} juegos, y hubo ${w.totales.pujas} ofertas en la subasta.</p></div>`,
+    w.mvp && premio('La estrella de la noche', w.mvp, `Ganó ${n(w.mvp.valor)} puntos en ${w.mvp.premios} juegos. Impecable.`),
+    w.remontada && premio('La gran remontada', w.remontada, `Subió ${w.remontada.valor} lugares desde su peor momento. Nunca se rindió.`),
+    w.gastador && premio('El más espléndido', w.gastador, `Invirtió ${n(w.gastador.valor)} puntos en la subasta. Generosidad pura.`),
+    w.tacano && premio('El más ahorrador', w.tacano, `Guardó ${n(w.tacano.valor)} puntos sin gastar. Por no decir codo.`),
+    w.regalo && premio('El regalo más disputado', w.regalo, `${w.regalo.valor} ofertas. Hubo tensión en la mesa.`, w.regalo.emoji || '🎁'),
+    w.pujador && premio('El dedo más rápido', w.pujador, `Ofertó ${w.pujador.valor} veces. No soltó el celular.`),
+    `<div class="w-final"><p class="w-script">Los números de la noche</p>
+      <ol class="w-tabla">${w.tabla.map((g, k) => `<li><i class="oro">${romano(k + 1)}</i>${retrato(g)}<span>${h(g.nombre)}<small>ganó ${g.ganado} · gastó ${g.gastado}</small></span><b class="oro">${g.saldo}</b></li>`).join('')}</ol>
+      <p>Feliz Navidad, familia.</p></div>`,
   ].filter(Boolean);
   let i = 0, auto;
-  app.innerHTML = `<section class="wrapped">${papelPicado(9)}<div class="w-barras">${slides.map(() => '<i><b></b></i>').join('')}</div><div id="w-slide" aria-live="polite"></div>
+  app.innerHTML = `<section class="wrapped"><div class="w-barras">${slides.map(() => '<i><b></b></i>').join('')}</div><div id="w-slide" aria-live="polite"></div>
     <a class="icono w-cerrar" href="#/${yo.rol === 'pantalla' ? 'tv' : ''}" aria-label="Cerrar">${icono('cerrar')}</a></section>`;
   const ir = (k) => {
     i = Math.max(0, Math.min(slides.length - 1, k));
@@ -516,6 +530,7 @@ async function vTV() {
   let timer;
   const pinta = async (tablas) => {
     const [rk, regalos, eventos, aj, perfiles] = await Promise.all([api.ranking(), api.regalos(), api.eventos(8), api.ajustes(), api.perfiles()]);
+    recordarFotos(perfiles);
     if (aj.revelado && !sessionStorage.getItem('tv-resumen-visto')) { sessionStorage.setItem('tv-resumen-visto', '1'); location.hash = '#/wrapped'; return; }
     const quien = (id) => perfiles.find((p) => p.id === id);
     const vivo = regalos.find((r) => r.estado === 'subasta_abierta');
@@ -523,25 +538,25 @@ async function vTV() {
     const top = pujas[0];
     if (!$('.tv')) {
       app.innerHTML = `<section class="tv">
-        <header><div class="rotulo chico"><span>Banco del</span><strong>Bolo</strong></div><div class="tv-hora" id="hora"></div></header>
-        <div class="tv-grid"><div class="tv-rk"><h2>¿Quién va arriba?</h2><ol id="tv-rk"></ol></div><div class="tv-centro" id="tv-centro"></div></div>
+        <header>${logo('chico')}<div class="tv-hora oro" id="hora"></div></header>
+        <div class="tv-grid"><div class="tv-rk"><h2 class="oro">La mesa de honor</h2><ol id="tv-rk"></ol></div><div class="tv-centro" id="tv-centro"></div></div>
         <div class="tv-ticker"><div id="ticker"></div></div></section>`;
     }
     flip($('#tv-rk'), () => {
-      $('#tv-rk').innerHTML = rk.map((x) => `<li data-k="${x.perfil_id}" class="p${x.posicion}"><span class="pos">${x.posicion}</span>${carta(x)}<b>${h(x.nombre)}</b></li>`).join('');
+      $('#tv-rk').innerHTML = rk.map((x) => `<li data-k="${x.perfil_id}" class="p${x.posicion}"><i class="pos oro">${romano(x.posicion)}</i>${retrato(x)}<b>${h(x.nombre)}</b></li>`).join('');
     });
     $('#tv-centro').innerHTML = vivo ? `
       <div class="tv-remate">
-        <span class="en-vivo">Remate en vivo</span>
-        <div class="tv-regalo">${h(vivo.emoji)}</div><h2>${h(vivo.nombre)}</h2><p>${h(vivo.descripcion || '')}</p>
-        <div class="tv-puja"><span>${top ? 'Va en' : 'Sale en'}</span><strong>${n(top ? top.monto : vivo.precio_minimo)}</strong>
-          <em>${top ? `Va ganando ${h(nombreDe(quien(top.perfil_id)))}` : '¡Saquen sus celulares!'}</em></div>
+        <span class="en-vivo">Subasta en vivo</span>
+        <div class="tv-regalo" aria-hidden="true">${h(vivo.emoji)}</div><h2>${h(vivo.nombre)}</h2><p>${h(vivo.descripcion || '')}</p>
+        <div class="tv-puja"><span>${top ? 'Oferta más alta' : 'Precio de salida'}</span><strong class="oro">${n(top ? top.monto : vivo.precio_minimo)}</strong>
+          <em>${top ? `${retrato(quien(top.perfil_id) || {})} Va ganando ${h(nombreDe(quien(top.perfil_id)))}` : 'Saquen sus celulares'}</em></div>
         ${vivo.cierra_en ? `<div class="cuenta" data-cierra="${vivo.cierra_en}" data-regalo="${vivo.id}"><span class="cuenta-txt">Se cierra en</span><b>–</b><div class="cuenta-barra"><i></i></div></div>` : ''}
       </div>` : `
       <div class="tv-espera"><div class="tv-icono">${icono('regalo')}</div>
-        <h2>${regalos.filter((r) => r.estado === 'vendido').length} regalos ya tienen dueño y faltan ${regalos.filter((r) => r.estado === 'disponible').length}</h2>
-        <p>Escanea tu QR o acerca tu cel a tu etiqueta para ver tu cartera</p></div>`;
-    $('#ticker').innerHTML = eventos.map((e) => `<span>${h(e.mensaje)}</span>`).join('<i>✦</i>');
+        <h2>${regalos.filter((r) => r.estado === 'vendido').length} regalos ya tienen dueño. Faltan ${regalos.filter((r) => r.estado === 'disponible').length}.</h2>
+        <p>Escanea tu código QR para abrir tu cartera</p></div>`;
+    $('#ticker').innerHTML = eventos.map((e) => `<span>${h(e.mensaje)}</span>`).join('<i aria-hidden="true">✦</i>');
     if (tablas?.has('eventos') && eventos[0]) {
       const e = eventos[0];
       if (e.tipo === 'vendido') { sonido.martillo(); confeti(200); } else if (e.tipo === 'premio' || e.tipo === 'bono') sonido.moneda();
@@ -568,17 +583,18 @@ function mostrarAnuncio(e) {
 // ---------------------------------------------------------------- PANEL DEL ADMIN
 async function vAdmin(tab = 'subastas') {
   if (yo.rol !== 'admin') { location.hash = '#/'; return; }
-  const tabs = [['subastas', 'Remate'], ['juegos', 'Juegos'], ['puntos', 'Puntos'], ['libro', 'Libro'], ['qr', 'QR y NFC'], ['evento', 'Fin de fiesta']];
+  const tabs = [['subastas', 'Subasta'], ['juegos', 'Juegos'], ['puntos', 'Puntos'], ['fotos', 'Fotos'], ['libro', 'Libro'], ['qr', 'QR y NFC'], ['evento', 'Final']];
   app.innerHTML = `
-    ${encabezado('Panel del admin', 'Nomás tú ves esto')}
+    ${encabezado('Panel del admin', 'Solo tú ves esta sección')}
     <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<a role="tab" aria-selected="${k === tab}" href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div>
     <div id="panel"></div>${nav('mas')}`;
   const panel = $('#panel');
   const perfiles = await api.perfiles();
+  recordarFotos(perfiles);
   const jugadores = perfiles.filter((p) => p.participa);
   const opcionesPerfil = (sel) => jugadores.map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${h(nombreDe(p))}</option>`).join('');
   const recargar = () => vAdmin(tab);
-  const estadoTxt = { oculto: 'Escondido', disponible: 'Listo pa\' rematar', subasta_abierta: 'En remate', vendido: 'Vendido' };
+  const estadoTxt = { oculto: 'Oculto', disponible: 'Listo para subastar', subasta_abierta: 'En subasta', vendido: 'Vendido' };
 
   if (tab === 'subastas') {
     const [regalos, aj] = await Promise.all([api.regalos(), api.ajustes()]);
@@ -595,16 +611,16 @@ async function vAdmin(tab = 'subastas') {
         <div class="fila"><label class="corto">Emoji<input name="emoji" value="🎁" maxlength="4"></label><label>Nombre que van a ver<input name="nombre" required></label></div>
         <label>Pista misteriosa<input name="descripcion" placeholder="Ej. Huele rico y cabe en una mano"></label>
         <div class="fila"><label>Sale en<input name="precio_minimo" type="number" value="5" min="1"></label><label>Sube de<input name="incremento_minimo" type="number" value="1" min="1"></label></div>
-        <button class="btn">Agregar regalo (queda escondido)</button></form>`;
+        <button class="btn">Agregar regalo (queda oculto)</button></form>`;
     panel.onclick = async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       const id = Number(b.dataset.id), a = b.dataset.a;
       if (a === 'mostrar') await intenta(() => api.estadoRegalo(id, 'disponible'));
       if (a === 'ocultar') await intenta(() => api.estadoRegalo(id, 'oculto'));
-      if (a === 'abrir') await intenta(() => api.abrirSubasta(id, null), 'Se abrió el remate');
-      if (a === 'abrirT') await intenta(() => api.abrirSubasta(id, aj.segundos_subasta), 'Se abrió el remate con reloj');
-      if (a === 'cerrar' && await confirmar('<h3>¿Bajas el martillo?</h3><p>Se lo lleva el que va ganando.</p>', '¡Vendido!')) {
-        const r = await intenta(() => api.cerrarSubasta(id)); if (r?.vendido) celebrarVenta(r); else if (r) toast('Nadie pujó; regresa a la lista', 'info');
+      if (a === 'abrir') await intenta(() => api.abrirSubasta(id, null), 'Subasta abierta');
+      if (a === 'abrirT') await intenta(() => api.abrirSubasta(id, aj.segundos_subasta), 'Subasta abierta con reloj');
+      if (a === 'cerrar' && await confirmar('<h3>¿Cerrar la subasta?</h3><p>Se lo lleva quien tenga la oferta más alta.</p>', 'Vendido')) {
+        const r = await intenta(() => api.cerrarSubasta(id)); if (r?.vendido) celebrarVenta(r); else if (r) toast('Nadie ofertó; regresa a la lista', 'info');
       }
       if (a === 'borrar' && await confirmar('<h3>¿Borrar este regalo?</h3>', 'Borrar')) await intenta(() => api.borrarRegalo(id));
       recargar();
@@ -643,24 +659,43 @@ async function vAdmin(tab = 'subastas') {
   if (tab === 'puntos') {
     const s = await api.saldosAdmin();
     panel.innerHTML = `
-      <div class="forma"><h3>Cuánto trae cada quien</h3><p class="nota">Nomás tú lo ves. Que no se te asomen.</p>
+      <div class="forma"><h3>Puntos de cada quien</h3><p class="nota">Solo tú lo ves. Cuida que nadie se asome.</p>
         <table class="tabla"><tr><th scope="col">Quién</th><th scope="col">Trae</th><th scope="col">Apartado</th><th scope="col">Libre</th></tr>
         ${s.map((x) => `<tr><td>${h(x.nombre)}</td><td>${x.total}</td><td>${x.comprometido}</td><td><b>${x.disponible}</b></td></tr>`).join('')}</table></div>
       <form class="forma" id="f-ajuste"><h3>Dar o quitar puntos</h3>
         <label>A quién<select name="perfil">${opcionesPerfil()}</select></label>
         <div class="fila"><label>Puntos<input name="puntos" type="number" placeholder="5 o -3" required></label><label>Tipo<select name="tipo"><option value="bono">Bono</option><option value="ajuste">Ajuste</option><option value="impuesto">Multa</option></select></label></div>
-        <label>Por qué (lo va a ver en su cartera)<input name="nota" required placeholder="Ej. Por ayudar a lavar los trastes"></label><button class="btn">Aplicar</button></form>
-      <form class="forma" id="f-lluvia"><h3>${icono('lluvia')} Lluvia de puntos</h3><p class="nota">Les cae lo mismo a todos al mismo tiempo. Bueno para animar.</p>
-        <div class="fila"><label class="corto">Puntos<input name="puntos" type="number" value="5" min="1"></label><label>Motivo<input name="nota" value="Porque es Navidad" required></label></div><button class="btn">Que llueva</button></form>
-      <form class="forma" id="f-sat"><h3>${icono('recibo')} Llegó el SAT navideño</h3><p class="nota">Le quita un porcentaje de lo libre a cada quien. Al que va ganando le duele más.</p>
+        <label>Motivo (lo verá en su cartera)<input name="nota" required placeholder="Ej. Por ayudar a lavar los trastes"></label><button class="btn">Aplicar</button></form>
+      <form class="forma" id="f-lluvia"><h3>${icono('lluvia')} Regalo para todos</h3><p class="nota">Todos reciben los mismos puntos al mismo tiempo.</p>
+        <div class="fila"><label class="corto">Puntos<input name="puntos" type="number" value="5" min="1"></label><label>Motivo<input name="nota" value="Porque es Navidad" required></label></div><button class="btn">Repartir</button></form>
+      <form class="forma" id="f-sat"><h3>${icono('recibo')} Llegó el SAT navideño</h3><p class="nota">Cobra un porcentaje de los puntos libres de cada quien. A quien va ganando le cuesta más.</p>
         <div class="fila"><label class="corto">Porcentaje<input name="pct" type="number" value="10" min="1" max="50"></label></div><button class="btn peligro">Cobrar impuesto</button></form>`;
     const enviar = (id, fn, ok) => $(id).onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (await intenta(() => fn(f), ok)) recargar(); };
     enviar('#f-ajuste', (f) => api.ajustarPuntos(f.perfil, Number(f.puntos), f.tipo, f.nota), 'Puntos aplicados');
     enviar('#f-lluvia', (f) => api.bonoGlobal(Number(f.puntos), f.nota), '¡Ya llovió!');
     $('#f-sat').onsubmit = async (e) => {
       e.preventDefault(); const pct = Number(new FormData(e.target).get('pct'));
-      if (await confirmar(`<h3>¿Cobrarle ${pct}% a todos?</h3><p>Se van a enojar. Bueno, un poquito.</p>`, 'Cobrar') && await intenta(() => api.cobrarSat(pct), 'El SAT ya cobró')) recargar();
+      if (await confirmar(`<h3>¿Cobrar ${pct}% a todos?</h3><p>Habrá quejas. Pocas, pero las habrá.</p>`, 'Cobrar') && await intenta(() => api.cobrarSat(pct), 'El SAT ya cobró')) recargar();
     };
+  }
+
+  if (tab === 'fotos') {
+    panel.innerHTML = `
+      <div class="forma"><h3>${icono('ojo')} Fotos de la familia</h3>
+        <p class="nota">Elige una foto de cada quien. Se recorta en círculo y se achica sola antes de subirse. Sale en el login, la mesa, la tele y el resumen.</p></div>
+      <ul class="fotos">${perfiles.filter((p) => p.rol !== 'pantalla').map((p) => `
+        <li>${retrato(p)}<b>${h(nombreDe(p))}</b>
+          <label class="boton">${icono('mas')} ${p.foto_url ? 'Cambiar' : 'Subir foto'}<input type="file" accept="image/*" class="sr" data-foto="${p.id}"></label>
+          ${p.foto_url ? `<button class="mini-x" data-quitar="${p.id}" aria-label="Quitar la foto de ${h(nombreDe(p))}">${icono('basura')}</button>` : ''}</li>`).join('')}</ul>`;
+    $$('[data-foto]').forEach((inp) => inp.onchange = async () => {
+      const archivo = inp.files[0]; if (!archivo) return;
+      const blob = await achicarFoto(archivo).catch(() => null);
+      if (!blob) { toast('No se pudo leer esa imagen. Prueba con una JPG o PNG.', 'error'); return; }
+      if (await intenta(() => api.subirFoto(inp.dataset.foto, blob), 'Foto guardada')) recargar();
+    });
+    $$('[data-quitar]').forEach((b) => b.onclick = async () => {
+      if (await confirmar('<h3>¿Quitar esta foto?</h3><p>Se mostrarán sus iniciales en su lugar.</p>', 'Quitar') && await intenta(() => api.quitarFoto(b.dataset.quitar), 'Foto quitada')) recargar();
+    });
   }
 
   if (tab === 'libro') {
@@ -699,17 +734,17 @@ async function vAdmin(tab = 'subastas') {
     $$('.copiar').forEach((b) => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.url); toast('Link copiado', 'ok'); });
     try {
       if (!window.QRCode) await cargarScript('vendor/qrcode.min.js');
-      await Promise.all(items.map(async (x, i) => { $(`#qr${i}`).src = await window.QRCode.toDataURL(x.url, { margin: 1, width: 220, color: { dark: '#16120E', light: '#ffffff' } }); }));
+      await Promise.all(items.map(async (x, i) => { $(`#qr${i}`).src = await window.QRCode.toDataURL(x.url, { margin: 1, width: 220, color: { dark: '#0B2E23', light: '#ffffff' } }); }));
     } catch { toast('No se pudieron hacer los QR', 'error'); }
   }
 
   if (tab === 'evento') {
     const aj = await api.ajustes();
     panel.innerHTML = `
-      <div class="forma"><h3>El resumen de la noche</h3><p class="nota">Cuando lo destapes, la tele y todos los celulares van a ver quién fue el MVP, quién el codo, y los puntos de cada quien.</p>
-        <div class="fila"><button class="btn ${aj.revelado ? 'sec' : ''}" id="revelar">${aj.revelado ? 'Volver a esconderlo' : 'Destapar el resumen'}</button>
+      <div class="forma"><h3>El resumen de la noche</h3><p class="nota">Al revelarlo, la pantalla y todos los celulares verán la estrella de la noche, el más espléndido, el más ahorrador y los puntos de cada quien.</p>
+        <div class="fila"><button class="btn ${aj.revelado ? 'sec' : ''}" id="revelar">${aj.revelado ? 'Volver a ocultarlo' : 'Revelar el resumen'}</button>
         <a class="btn sec" href="#/wrapped">Verlo antes</a></div></div>
-      <div class="forma"><h3>La tele</h3><p class="nota">En la tele o la laptop abre el link de <b>tele</b> o entra a:</p><code>${h(BASE)}${SUF}#/tv</code></div>
+      <div class="forma"><h3>La pantalla</h3><p class="nota">En la tele o la laptop, entra con el usuario <b>tele</b> o abre:</p><code>${h(BASE)}${SUF}#/tv</code></div>
       ${api.reiniciarDemo ? '<div class="forma"><h3>Demo</h3><button class="btn peligro" id="reset">Borrar todo y empezar la demo de nuevo</button></div>' : ''}`;
     $('#revelar').onclick = async () => { if (await intenta(() => api.revelar(!aj.revelado))) { if (!aj.revelado) { confeti(); sonido.campanas(); } recargar(); } };
     $('#reset') && ($('#reset').onclick = async () => { if (await confirmar('<h3>¿Empezar la demo de nuevo?</h3>', 'Sí, de nuevo')) { api.reiniciarDemo(); toast('Demo reiniciada'); recargar(); } });
@@ -717,8 +752,8 @@ async function vAdmin(tab = 'subastas') {
 }
 
 // ---------------------------------------------------------------- arranque
-$('#banderas').innerHTML = papelPicado(Math.ceil(innerWidth / 64) + 1);
 yo = await api.sesion();
+if (yo) recordarFotos(await api.perfiles().catch(() => []));
 if (yo && params.get('u') && params.get('u') !== yo.usuario) { await api.logout(); yo = null; } // QR de otra persona
 if (yo && params.get('u')) history.replaceState(null, '', location.pathname + SUF + location.hash);
 api.suscribir(alCambiar);

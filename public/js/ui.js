@@ -1,4 +1,4 @@
-// Iconos SVG (trazo de 2px, currentColor) y el papel picado.
+// Iconos SVG (trazo fino, currentColor), retratos con foto y numeritos.
 
 const P = {
   cartera: '<path d="M3 7a2 2 0 0 1 2-2h12v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.3" fill="currentColor" stroke="none"/>',
@@ -29,30 +29,30 @@ const P = {
 };
 
 export const icono = (nombre, clase = '') =>
-  `<svg class="ico ${clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[nombre] || ''}</svg>`;
+  `<svg class="ico ${clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[nombre] || ''}</svg>`;
 
-// Colores de la casa: rosa mexicano, cempasúchil, añil, verde limón, naranja, morado, chile, turquesa
-export const COLORES = ['#E5197E', '#FFB81C', '#2846A8', '#7BC043', '#FF6B1A', '#7A3DB8', '#D7262E', '#12A3A3'];
-export const colorDe = (id) => COLORES[Math.abs([...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % COLORES.length];
-
-// ---- Papel picado: cada banderita es un SVG con recortes de verdad (máscara)
-const recortes = [
-  // flor
-  (c) => `<circle cx="30" cy="38" r="7"/>${[0, 60, 120, 180, 240, 300].map((a) => {
-    const r = (a * Math.PI) / 180; return `<ellipse cx="${30 + Math.cos(r) * 14}" cy="${38 + Math.sin(r) * 14}" rx="4.5" ry="2.6" transform="rotate(${a} ${30 + Math.cos(r) * 14} ${38 + Math.sin(r) * 14})"/>`;
-  }).join('')}<circle cx="10" cy="62" r="2.5"/><circle cx="50" cy="62" r="2.5"/><circle cx="10" cy="18" r="2.5"/><circle cx="50" cy="18" r="2.5"/>`,
-  // estrella navideña
-  () => `<path d="M30 20l4 11 11 1-8.5 7 3 11L30 44l-9.5 6 3-11-8.5-7 11-1z"/><path d="M8 58l4-4 4 4-4 4zM44 58l4-4 4 4-4 4zM26 60l4-4 4 4-4 4z"/>`,
-  // corazón con rombos
-  () => `<path d="M30 52S14 42 14 31a8 8 0 0 1 16-2 8 8 0 0 1 16 2c0 11-16 21-16 21z"/><path d="M6 18l3-3 3 3-3 3zM48 18l3-3 3 3-3 3zM27 18l3-3 3 3-3 3z"/>`,
-  // pino
-  () => `<path d="M30 16l12 16h-6l9 12h-8l7 9H16l7-9h-8l9-12h-6z"/><circle cx="9" cy="24" r="2.5"/><circle cx="51" cy="24" r="2.5"/>`,
-];
-export function papelPicado(n = 9, colores = COLORES) {
-  const zig = Array.from({ length: 11 }, (_, i) => `${60 - i * 6},${i % 2 ? 70 : 64}`).join(' ');
-  return `<div class="papel-picado" aria-hidden="true"><div class="hilo"></div>${Array.from({ length: n }, (_, i) => {
-    const c = colores[i % colores.length], id = `pp${i}`;
-    return `<svg class="bandera" style="--i:${i}" viewBox="0 0 60 72"><defs><mask id="${id}"><rect width="60" height="72" fill="#fff"/><g fill="#000">${recortes[i % recortes.length]()}</g></mask></defs>
-      <polygon points="0,4 60,4 60,64 ${zig} 0,64" fill="${c}" mask="url(#${id})"/><rect y="2" width="60" height="6" fill="${c}" style="filter:brightness(.8)"/></svg>`;
-  }).join('')}</div>`;
+// ---- Retratos: la foto real de cada quien, enmarcada como esfera del árbol.
+// Si todavía no hay foto, se ven sus iniciales en dorado.
+const fotos = new Map();
+export function recordarFotos(lista = []) {
+  for (const p of lista) {
+    const url = p.foto_url || null;
+    [p.id, p.perfil_id, p.usuario, p.apodo, p.nombre].forEach((k) => k && fotos.set(k, url));
+  }
 }
+const fotoDe = (p) => p.foto_url || fotos.get(p.id) || fotos.get(p.perfil_id) || fotos.get(p.usuario) || fotos.get(p.apodo) || fotos.get(p.nombre);
+export const iniciales = (s) => String(s || '?').replace(/^(t[ií]a|t[ií]o|prima|primo|do[nñ]a?|abuelit[oa])\s+/i, '')
+  .split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export function retrato(p, clase = '') {
+  const url = fotoDe(p);
+  return url
+    ? `<span class="retrato ${clase}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async"></span>`
+    : `<span class="retrato sin ${clase}" aria-hidden="true">${esc(iniciales(p.apodo || p.nombre))}</span>`;
+}
+
+// Números romanos para los lugares de la mesa de honor
+export const romano = (n) => [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+  .reduce((acc, [v, r]) => { while (n >= v) { acc += r; n -= v; } return acc; }, '');
+const ORD = ['', 'Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo'];
+export const ordinal = (n) => ORD[n] || `${n}.º`;

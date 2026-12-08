@@ -71,8 +71,17 @@ export const api = {
   cobrarSat: (pct) => rpc('cobrar_sat', { p_porcentaje: pct }),
   anularMovimiento: (id, motivo) => rpc('anular_movimiento', { p_id: id, p_motivo: motivo }),
   todosMovimientos: async () =>
-    ok(await sb.from('movimientos').select('*, perfiles!movimientos_perfil_id_fkey(nombre, apodo, emoji)').order('creado_en', { ascending: false }).limit(500)),
+    ok(await sb.from('movimientos').select('*, perfiles!movimientos_perfil_id_fkey(nombre, apodo, emoji, foto_url)').order('creado_en', { ascending: false }).limit(500)),
   saldosAdmin: () => rpc('saldos_admin'),
+  // Sube la foto (ya achicada) al bucket "fotos" y la liga al perfil
+  async subirFoto(perfilId, blob) {
+    const ruta = `${perfilId}-${Date.now()}.jpg`;
+    ok(await sb.storage.from('fotos').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+    const url = sb.storage.from('fotos').getPublicUrl(ruta).data.publicUrl;
+    ok(await sb.from('perfiles').update({ foto_url: url }).eq('id', perfilId));
+    return url;
+  },
+  quitarFoto: async (perfilId) => ok(await sb.from('perfiles').update({ foto_url: null }).eq('id', perfilId)),
   revelar: (v) => rpc('revelar', { p_valor: v }),
   wrapped: () => rpc('wrapped'),
 

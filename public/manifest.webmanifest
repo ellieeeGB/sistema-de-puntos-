@@ -1,13 +1,13 @@
 {
   "name": "Banco del Bolo",
   "short_name": "Banco del Bolo",
-  "description": "Wallet de puntos, ranking secreto y subasta navideña en familia",
+  "description": "La cartera de puntos de Nochebuena",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0F6B45",
-  "theme_color": "#0F6B45",
+  "background_color": "#0B2E23",
+  "theme_color": "#0B2E23",
   "lang": "es-MX",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
