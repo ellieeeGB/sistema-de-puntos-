@@ -1,5 +1,5 @@
-// Cloudflare Pages ejecuta esto en cada despliegue ("Build command").
-// Toma las variables de entorno y escribe public/config.js.
+// Opcional: si defines SUPABASE_URL y SUPABASE_ANON_KEY como variables de entorno al construir,
+// este script reescribe public/config.js con ellas. Si no hay variables, deja el config.js del repo tal cual.
 // Solo usa la ANON key (pública por diseño). Si ves la service_role aquí, detente.
 import { writeFileSync } from 'node:fs';
 
@@ -8,6 +8,11 @@ const SUPABASE_ANON_KEY = (process.env.SUPABASE_ANON_KEY || '').trim();
 let SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
 try { if (SUPABASE_URL) SUPABASE_URL = new URL(SUPABASE_URL).origin; }   // sin /rest/v1/ ni diagonal final
 catch { console.error(`⛔ SUPABASE_URL no se ve bien: "${SUPABASE_URL}". Debe ser como https://abcdefgh.supabase.co`); process.exit(1); }
+
+if (!SUPABASE_URL && !SUPABASE_ANON_KEY) {
+  console.log('ℹ️  Sin variables de entorno: se usa public/config.js tal como está en el repo.');
+  process.exit(0);
+}
 
 if (SUPABASE_ANON_KEY) {
   const rol = JSON.parse(Buffer.from(SUPABASE_ANON_KEY.split('.')[1] || 'e30', 'base64url').toString() || '{}').role;
