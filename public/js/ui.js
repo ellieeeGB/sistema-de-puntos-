@@ -44,10 +44,21 @@ const fotoDe = (p) => p.foto_url || fotos.get(p.id) || fotos.get(p.perfil_id) ||
 export const iniciales = (s) => String(s || '?').replace(/^(t[ií]a|t[ií]o|prima|primo|do[nñ]a?|abuelit[oa])\s+/i, '')
   .split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Un "monito" es un PNG con fondo transparente (el admin lo sube y la app le quita el fondo).
+// Las fotos normales se guardan como JPG cuadrado.
+export const esMonito = (p) => { const u = fotoDe(p) || ''; return u.startsWith('data:image/png') || /\.png(\?|$)/i.test(u); };
+
+// El monito de cuerpo completo, bailando. Si la persona no tiene monito, devuelve ''.
+export function monito(p, clase = '') {
+  if (!esMonito(p)) return '';
+  const retraso = (String(p.id || p.perfil_id || p.usuario || '').length * 0.37) % 2;
+  return `<span class="monito ${clase}" style="--d:-${retraso.toFixed(2)}s"><img src="${esc(fotoDe(p))}" alt="${esc(p.apodo || p.nombre || '')}" decoding="async"></span>`;
+}
+
 export function retrato(p, clase = '') {
   const url = fotoDe(p);
   return url
-    ? `<span class="retrato ${clase}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async"></span>`
+    ? `<span class="retrato ${esMonito(p) ? 'mon' : ''} ${clase}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async"></span>`
     : `<span class="retrato sin ${clase}" aria-hidden="true">${esc(iniciales(p.apodo || p.nombre))}</span>`;
 }
 

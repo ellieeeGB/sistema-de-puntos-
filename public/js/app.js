@@ -4,7 +4,7 @@
 //                   #/recibo  #/wrapped  #/tv  #/admin[/tab]  #/mas
 // =====================================================================
 import { confeti, sonido, vibrar, contar, inclinar, flip } from './fx.js';
-import { icono, retrato, recordarFotos, romano, ordinal } from './ui.js';
+import { icono, retrato, recordarFotos, romano, ordinal, monito, esMonito } from './ui.js';
 
 const C = (window.CONFIG ||= {});
 const params = new URLSearchParams(location.search);
@@ -71,16 +71,72 @@ const nav = (activo) => yo?.rol === 'pantalla' ? '' : `
 
 // Esfera del árbol con la foto de alguien (o sus iniciales)
 const esfera = (p, clase = '') => `<span class="esfera ${clase}"><i class="esf-cap" aria-hidden="true"></i>${retrato(p)}</span>`;
+// Si la persona tiene monito, sale el monito bailando; si no, su esfera colgada de un hilo.
+const figura = (p, clase = '') => monito(p, clase) || `<i class="hilo" aria-hidden="true"></i>${esfera(p, clase)}`;
 const logo = (clase = '') => `<div class="logo ${clase}"><span>Banco del</span><strong>Bolo</strong></div>`;
 
-// Recorta la foto en cuadrado (centrada) y la deja de 480 px en JPG: pesa ~40 KB
-async function achicarFoto(archivo, lado = 480) {
+// Prepara la imagen antes de subirla.
+// - Si el borde es de un solo color (un monito sobre fondo rojo, blanco, etc.), quita ese fondo,
+//   deja solo la figura más grande, la recorta y la guarda como PNG transparente: es un "monito".
+// - Si no, es una foto normal: cuadrado centrado de 480 px en JPG (~40 KB).
+async function achicarFoto(archivo) {
   const img = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
-  const m = Math.min(img.width, img.height);
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = lado;
-  cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado);
-  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('sin imagen'))), 'image/jpeg', 0.85));
+  const esc = Math.min(1, 720 / Math.max(img.width, img.height));
+  const w = Math.round(img.width * esc), hh = Math.round(img.height * esc);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, w, hh);
+  const datos = cx.getImageData(0, 0, w, hh), px = datos.data;
+
+  // Color promedio del borde y qué tan parejo es
+  const borde = [];
+  for (let x = 0; x < w; x++) borde.push(x, (hh - 1) * w + x);
+  for (let y = 1; y < hh - 1; y++) borde.push(y * w, y * w + w - 1);
+  const prom = [0, 0, 0];
+  borde.forEach((i) => { prom[0] += px[i * 4]; prom[1] += px[i * 4 + 1]; prom[2] += px[i * 4 + 2]; });
+  prom.forEach((v, k) => (prom[k] = v / borde.length));
+  const dist = (i) => Math.hypot(px[i * 4] - prom[0], px[i * 4 + 1] - prom[1], px[i * 4 + 2] - prom[2]);
+  const parejo = borde.filter((i) => dist(i) < 70).length / borde.length;
+
+  if (parejo < 0.7) {   // foto normal
+    const m = Math.min(img.width, img.height), lado = 480;
+    const c2 = document.createElement('canvas'); c2.width = c2.height = lado;
+    c2.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado);
+    return new Promise((ok, mal) => c2.toBlob((b) => (b ? ok(b) : mal(new Error('sin imagen'))), 'image/jpeg', 0.85));
+  }
+
+  // 1) Inunda el fondo desde el borde (no cruza el contorno blanco del monito)
+  const fondo = new Uint8Array(w * hh), pila = [];
+  borde.forEach((i) => { if (dist(i) < 90) { fondo[i] = 1; pila.push(i); } });
+  while (pila.length) {
+    const i = pila.pop(), x = i % w;
+    for (const j of [i - w, i + w, x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1]) {
+      if (j >= 0 && j < w * hh && !fondo[j] && dist(j) < 90) { fondo[j] = 1; pila.push(j); }
+    }
+  }
+  // 2) Se queda solo con la figura más grande (quita botones o basura en las esquinas)
+  const grupo = new Int32Array(w * hh); let mejor = 0, mejorTam = 0, n = 0;
+  for (let i = 0; i < w * hh; i++) {
+    if (fondo[i] || grupo[i]) continue;
+    n++; let tam = 0; grupo[i] = n; pila.push(i);
+    while (pila.length) {
+      const k = pila.pop(), x = k % w; tam++;
+      for (const j of [k - w, k + w, x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1]) {
+        if (j >= 0 && j < w * hh && !fondo[j] && !grupo[j]) { grupo[j] = n; pila.push(j); }
+      }
+    }
+    if (tam > mejorTam) { mejorTam = tam; mejor = n; }
+  }
+  let x0 = w, y0 = hh, x1 = 0, y1 = 0;
+  for (let i = 0; i < w * hh; i++) {
+    if (grupo[i] !== mejor) { px[i * 4 + 3] = 0; continue; }
+    const x = i % w, y = (i / w) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  cx.putImageData(datos, 0, 0);
+  const sal = document.createElement('canvas'); sal.width = x1 - x0 + 1; sal.height = y1 - y0 + 1;
+  sal.getContext('2d').drawImage(cv, x0, y0, sal.width, sal.height, 0, 0, sal.width, sal.height);
+  return new Promise((ok, mal) => sal.toBlob((b) => (b ? ok(b) : mal(new Error('sin imagen'))), 'image/png'));
 }
 
 // ---------------------------------------------------------------- router
@@ -153,8 +209,8 @@ async function vLogin() {
   let pin = '';
   app.innerHTML = `
     <section class="login">
-      ${esfera(elegido, 'grande')}
-      <h2 class="hola oro">${h(elegido.apodo)}</h2>
+      <div class="colgante">${figura(elegido, 'grande')}</div>
+      ${esMonito(elegido) ? '' : `<h2 class="hola oro">${h(elegido.apodo)}</h2>`}
       <p class="sub">Escribe tu PIN de 4 números</p>
       <div class="pin-puntos" aria-live="polite">${'<i></i>'.repeat(4)}</div>
       <div class="teclado">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => `<button data-k="${k}" ${k === '' ? 'disabled aria-hidden="true"' : ''} aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>
@@ -191,8 +247,8 @@ async function vInicio() {
 
   app.innerHTML = `
     <header class="cab-inicio">${logo('chico')}<button class="icono" id="salir" aria-label="Salir">${icono('salir')}</button></header>
-    <div class="colgante" id="tarjeta"><i class="hilo" aria-hidden="true"></i>${esfera(yo, 'grande')}</div>
-    <h1 class="mi-nombre oro">${h(nombreDe(yo))}</h1>
+    <div class="colgante" id="tarjeta">${figura(yo, 'grande')}</div>
+    <h1 class="${esMonito(yo) ? 'sr' : 'mi-nombre oro'}">${h(nombreDe(yo))}</h1>
     <p class="mi-lugar">${mio ? `${ordinal(mio.posicion)} lugar de la noche` : h(aj.nombre_evento)}</p>
 
     <button class="saldo" id="saldo" aria-pressed="${visible}">
@@ -258,7 +314,7 @@ async function vRanking() {
       const mio = r.find((x) => x.soy_yo);
       caja.innerHTML = `
         ${r.length >= 3 ? `<div class="arbol" aria-hidden="true"><i class="guirnalda"></i>${orden.map((x) => `
-          <div class="colgado p${x.posicion} ${x.soy_yo ? 'yo' : ''}"><i class="hilo"></i>${esfera(x)}<b>${h(x.nombre)}</b><span class="oro">${romano(x.posicion)}</span></div>`).join('')}</div>` : ''}
+          <div class="colgado p${x.posicion} ${x.soy_yo ? 'yo' : ''}">${figura(x)}${esMonito(x) ? '' : `<b>${h(x.nombre)}</b>`}<span class="oro">${romano(x.posicion)}</span></div>`).join('')}</div>` : ''}
         ${mio?.pista ? `<p class="pista">${h(mio.pista)}</p>` : ''}
         <ol class="mesa">${r.map((x) => `
         <li data-k="${x.perfil_id}" class="${x.soy_yo ? 'yo' : ''}">
@@ -491,8 +547,8 @@ async function vWrapped() {
   const [w, aj, perfiles] = await Promise.all([api.wrapped(), api.ajustes(), api.perfiles().catch(() => [])]);
   recordarFotos(perfiles);
   const premio = (titulo, p, linea, emoji) => `
-    <div class="w-premio"><div class="colgante"><i class="hilo"></i>${emoji ? `<span class="esfera grande"><i class="esf-cap" aria-hidden="true"></i><span class="retrato sin emo" aria-hidden="true">${h(emoji)}</span></span>` : esfera(p, 'grande')}</div>
-    <p class="w-titulo">${titulo}</p><h2 class="w-quien oro">${h(p.nombre)}</h2><p class="w-linea">${linea}</p></div>`;
+    <div class="w-premio"><div class="colgante">${emoji ? `<i class="hilo"></i><span class="esfera grande"><i class="esf-cap" aria-hidden="true"></i><span class="retrato sin emo" aria-hidden="true">${h(emoji)}</span></span>` : figura(p, 'grande')}</div>
+    <p class="w-titulo">${titulo}</p>${!emoji && esMonito(p) ? '' : `<h2 class="w-quien oro">${h(p.nombre)}</h2>`}<p class="w-linea">${linea}</p></div>`;
   const slides = [
     `<div class="w-intro">${logo()}<p class="w-script">El resumen de la noche</p><p>${h(aj.nombre_evento)}. Toca para continuar.</p></div>`,
     `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante oro">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} juegos, y hubo ${w.totales.pujas} ofertas en la subasta.</p></div>`,
@@ -681,17 +737,17 @@ async function vAdmin(tab = 'subastas') {
 
   if (tab === 'fotos') {
     panel.innerHTML = `
-      <div class="forma"><h3>${icono('ojo')} Fotos de la familia</h3>
-        <p class="nota">Elige una foto de cada quien. Se recorta en círculo y se achica sola antes de subirse. Sale en el login, la mesa, la tele y el resumen.</p></div>
+      <div class="forma"><h3>${icono('ojo')} Los monitos de la familia</h3>
+        <p class="nota">Sube el monito con la cara de cada quien. Si tiene fondo de un solo color (rojo, blanco…), se quita solo y el monito queda bailando en su cartera, la mesa de honor y el resumen. También acepta una foto normal: se recorta en círculo.</p></div>
       <ul class="fotos">${perfiles.filter((p) => p.rol !== 'pantalla').map((p) => `
         <li>${retrato(p)}<b>${h(nombreDe(p))}</b>
-          <label class="boton">${icono('mas')} ${p.foto_url ? 'Cambiar' : 'Subir foto'}<input type="file" accept="image/*" class="sr" data-foto="${p.id}"></label>
+          <label class="boton">${icono('mas')} ${p.foto_url ? 'Cambiar' : 'Subir monito'}<input type="file" accept="image/*" class="sr" data-foto="${p.id}"></label>
           ${p.foto_url ? `<button class="mini-x" data-quitar="${p.id}" aria-label="Quitar la foto de ${h(nombreDe(p))}">${icono('basura')}</button>` : ''}</li>`).join('')}</ul>`;
     $$('[data-foto]').forEach((inp) => inp.onchange = async () => {
       const archivo = inp.files[0]; if (!archivo) return;
       const blob = await achicarFoto(archivo).catch(() => null);
       if (!blob) { toast('No se pudo leer esa imagen. Prueba con una JPG o PNG.', 'error'); return; }
-      if (await intenta(() => api.subirFoto(inp.dataset.foto, blob), 'Foto guardada')) recargar();
+      if (await intenta(() => api.subirFoto(inp.dataset.foto, blob), 'Listo, ya está en la mesa')) recargar();
     });
     $$('[data-quitar]').forEach((b) => b.onclick = async () => {
       if (await confirmar('<h3>¿Quitar esta foto?</h3><p>Se mostrarán sus iniciales en su lugar.</p>', 'Quitar') && await intenta(() => api.quitarFoto(b.dataset.quitar), 'Foto quitada')) recargar();

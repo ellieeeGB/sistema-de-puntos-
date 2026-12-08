@@ -75,8 +75,9 @@ export const api = {
   saldosAdmin: () => rpc('saldos_admin'),
   // Sube la foto (ya achicada) al bucket "fotos" y la liga al perfil
   async subirFoto(perfilId, blob) {
-    const ruta = `${perfilId}-${Date.now()}.jpg`;
-    ok(await sb.storage.from('fotos').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+    const png = blob.type === 'image/png';
+    const ruta = `${perfilId}-${Date.now()}.${png ? 'png' : 'jpg'}`;
+    ok(await sb.storage.from('fotos').upload(ruta, blob, { contentType: png ? 'image/png' : 'image/jpeg', cacheControl: '31536000' }));
     const url = sb.storage.from('fotos').getPublicUrl(ruta).data.publicUrl;
     ok(await sb.from('perfiles').update({ foto_url: url }).eq('id', perfilId));
     return url;

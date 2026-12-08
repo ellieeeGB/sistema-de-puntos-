@@ -1,6 +1,6 @@
 # Banco del Bolo
 
-La cartera de puntos de Nochebuena, con estilo de cena de gala: terciopelo verde, filos dorados y la foto de cada familiar colgada como esfera del árbol. Hay una **mesa de honor secreta** (se ve el orden, nunca los puntos), **subasta en vivo** de regalos, pantalla para la **TV**, **recibo de nómina navideña** y un **resumen de la noche** al final.
+La cartera de puntos de Nochebuena, con estilo de cena de gala: terciopelo verde, filos dorados y un monito navideño con la cara de cada familiar bailando en su cartera. Hay una **mesa de honor secreta** (se ve el orden, nunca los puntos), **subasta en vivo** de regalos, pantalla para la **TV**, **recibo de nómina navideña** y un **resumen de la noche** al final.
 
 **Costo: $0.** Cloudflare Pages (gratis) + Supabase Free. Sin tarjeta.
 
@@ -19,7 +19,7 @@ Sin `SUPABASE_URL`, la app arranca en **modo demo**: 8 familiares de mentira, da
 
 | | |
 |---|---|
-| 🎄 **Tu esfera** | Tu foto cuelga del árbol y se mece al inclinar el celular. Tus puntos están tapados hasta que los tocas, para que nadie se asome. |
+| 🧝 **Tu monito** | Un monito navideño con tu cara baila en tu cartera (quien no tenga, sale en una esfera con sus iniciales). Tus puntos están tapados hasta que los tocas, para que nadie se asome. |
 | 🏆 **La mesa de honor** | La base de datos devuelve solo posiciones (en números romanos). Los tres primeros cuelgan de una guirnalda; cuando alguien te rebasa, las filas se reacomodan animadas. A ti te da una pista discreta: *"Estás muy cerca del lugar de arriba"*. |
 | 🔨 **Subasta en vivo** | Tiempo real en todos los celulares. Cuenta regresiva con **anti-francotirador** (si alguien puja en los últimos 10 s, el reloj se extiende). Te vibra el celular si te superan. |
 | 📺 **Modo TV** | Ranking, subasta, cintillo de noticias y anuncios gigantes con sonido cuando alguien gana. |
@@ -73,7 +73,7 @@ Sube la carpeta a un repo (puede ser privado). Confirma que **no** van `familia.
 1. **Unos días antes:** entra al panel de Supabase. El plan Free **pausa proyectos tras 7 días sin uso**; si está pausado, dale "Restore".
 2. En la app, entra como admin → **Panel admin → QR / NFC → Imprimir hoja**. Recorta los QR y pégalos en lugares de las mesas o en los regalos.
    - **Con etiquetas NFC (NTAG213/215):** instala *NFC Tools* (gratis) → *Escribir → Registro → URL* → pega el link de cada persona (botón *Copiar link*). Funciona en iPhone y Android.
-3. **Fotos:** Panel admin → **Fotos** → *Subir foto* en cada quien. Se recortan solas a un cuadrado y se achican (~40 KB) antes de subirse. Quien no tenga foto aparece con sus iniciales en dorado.
+3. **Monitos:** Panel admin → **Fotos** → *Subir monito* en cada quien. Si la imagen tiene fondo de un solo color (rojo, blanco…), la app lo quita sola, recorta al monito y lo guarda como PNG transparente. Donde sale el monito ya no se pone el nombre: la cara lo dice todo. También acepta fotos normales (se recortan en círculo), y quien no tenga nada aparece con sus iniciales en dorado.
 4. **TV o laptop:** abre el link de `tele` (o `/#/tv`) y pon pantalla completa.
 5. **Juegos:** cada árbitro escanea el QR de su juego → toca 1°, 2°, 3° → confirma. Llueven puntos y confeti.
 6. **Subasta:** Panel admin → Subasta → *Mostrar* el regalo → *Con reloj* o *Abrir* y luego *Vendido*.
