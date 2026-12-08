@@ -4,7 +4,7 @@
 //                   #/recibo  #/wrapped  #/tv  #/admin[/tab]  #/mas
 // =====================================================================
 import { confeti, sonido, vibrar, contar, inclinar, flip } from './fx.js';
-import { icono, retrato, recordarFotos, romano, ordinal, monito, esMonito } from './ui.js';
+import { icono, retrato, recordarFotos, romano, ordinal, monito, esMonito, emojiDe, tieneFoto } from './ui.js';
 
 const C = (window.CONFIG ||= {});
 const params = new URLSearchParams(location.search);
@@ -73,6 +73,8 @@ const nav = (activo) => yo?.rol === 'pantalla' ? '' : `
 const esfera = (p, clase = '') => `<span class="esfera ${clase}"><i class="esf-cap" aria-hidden="true"></i>${retrato(p)}</span>`;
 // Si la persona tiene monito, sale el monito bailando; si no, su esfera colgada de un hilo.
 const figura = (p, clase = '') => monito(p, clase) || `<i class="hilo" aria-hidden="true"></i>${esfera(p, clase)}`;
+// El emoji de cada quien junto a su nombre (si su círculo ya muestra foto o monito)
+const insignia = (p) => (tieneFoto(p) && emojiDe(p) ? ` <span class="insignia" aria-hidden="true">${h(emojiDe(p))}</span>` : '');
 const logo = (clase = '') => `<div class="logo ${clase}"><span>Banco del</span><strong>Bolo</strong></div>`;
 
 // Prepara la imagen antes de subirla.
@@ -141,7 +143,7 @@ async function achicarFoto(archivo) {
 
 // ---------------------------------------------------------------- router
 const rutas = {
-  '': vInicio, ranking: vRanking, subasta: vSubasta, regalo: vSubasta, arbitro: vArbitro,
+  '': vInicio, registro: vRegistro, ranking: vRanking, subasta: vSubasta, regalo: vSubasta, arbitro: vArbitro,
   recibo: vRecibo, wrapped: vWrapped, tv: vTV, admin: vAdmin, mas: vMas, login: vLogin,
 };
 async function router() {
@@ -149,6 +151,7 @@ async function router() {
   vista = { refrescar: null, limpiar: null };
   const [ruta, arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (!yo) return vLogin();
+  if (yo.registrado === false && yo.rol !== 'pantalla' && ruta !== 'registro') return (location.hash = '#/registro');
   if (yo.rol === 'pantalla' && ruta !== 'tv' && ruta !== 'wrapped') return (location.hash = '#/tv');
   document.body.dataset.ruta = ruta || 'inicio';
   try { await (rutas[ruta] || vInicio)(arg); }
@@ -195,6 +198,24 @@ async function vLogin() {
   const dir = await api.directorio();
   recordarFotos(dir);
   const elegido = dir.find((d) => d.usuario === u);
+  const codigo = params.get('c');
+  if (elegido && elegido.registrado === false) {
+    // Primera vez: entra con el código de su invitación y pasa a elegir emoji y PIN
+    const p = codigo ? await api.login(elegido.usuario, codigo).catch(() => null) : null;
+    if (p) {
+      yo = p; recordarFotos(await api.perfiles().catch(() => []));
+      history.replaceState(null, '', location.pathname + SUF + '#/registro');
+      return router();
+    }
+    app.innerHTML = `
+      <section class="login">
+        <div class="colgante">${figura(elegido, 'grande')}</div>
+        <h2 class="hola oro">${h(elegido.apodo)}</h2>
+        <p class="sub">${codigo ? 'Esta invitación ya se usó o no es válida.' : 'Todavía no tienes PIN.'} Para entrar la primera vez, escanea el QR de invitación que te dio el admin.</p>
+        <a class="nota" href="${location.pathname}${SUF}">No soy yo</a>
+      </section>`;
+    return;
+  }
   if (!elegido) {
     app.innerHTML = `
       <section class="login">
@@ -249,7 +270,7 @@ async function vInicio() {
     <header class="cab-inicio">${logo('chico')}<button class="icono" id="salir" aria-label="Salir">${icono('salir')}</button></header>
     <div class="colgante" id="tarjeta">${figura(yo, 'grande')}</div>
     <h1 class="${esMonito(yo) ? 'sr' : 'mi-nombre oro'}">${h(nombreDe(yo))}</h1>
-    <p class="mi-lugar">${mio ? `${ordinal(mio.posicion)} lugar de la noche` : h(aj.nombre_evento)}</p>
+    <p class="mi-lugar">${tieneFoto(yo) && emojiDe(yo) ? `${h(emojiDe(yo))} ` : ''}${mio ? `${ordinal(mio.posicion)} lugar de la noche` : h(aj.nombre_evento)}</p>
 
     <button class="saldo" id="saldo" aria-pressed="${visible}">
       <span class="saldo-et">Tus puntos<small id="tip"></small></span>
@@ -319,7 +340,7 @@ async function vRanking() {
         <ol class="mesa">${r.map((x) => `
         <li data-k="${x.perfil_id}" class="${x.soy_yo ? 'yo' : ''}">
           <i class="pos">${romano(x.posicion)}</i>${retrato(x)}
-          <b>${h(x.nombre)}</b>${x.soy_yo ? '<small>tú</small>' : ''}
+          <b>${h(x.nombre)}${insignia(x)}</b>${x.soy_yo ? '<small>tú</small>' : ''}
         </li>`).join('')}</ol>`;
     };
     animar ? flip(caja, html) : html();
@@ -490,6 +511,7 @@ async function vMas() {
       ${aj.revelado || yo.rol === 'admin'
         ? `<a href="#/wrapped">${icono('estrella')}<span>El resumen de la noche<small>La estrella de la noche, el más espléndido…</small></span></a>`
         : `<div class="off">${icono('candado')}<span>El resumen de la noche<small>Se revela al final de la noche</small></span></div>`}
+      <a href="#/registro">${icono('ajuste')}<span>Mi emoji y mi PIN<small>Cámbialos cuando quieras</small></span></a>
       <a href="#/tv">${icono('tele')}<span>Modo pantalla<small>Para proyectar en la sala</small></span></a>
       ${yo.rol === 'admin' ? `<a href="#/admin">${icono('panel')}<span>Panel del admin<small>Juegos, subasta, puntos, fotos y QR</small></span></a>` : ''}
       <button id="instalar">${icono('instalar')}<span>Instalar como app<small>En la pantalla de inicio de tu celular</small></span></button>
@@ -499,6 +521,61 @@ async function vMas() {
     if (window.__instalar) { window.__instalar.prompt(); return; }
     confirmar('<h3>Instálala como app</h3><p><b>iPhone:</b> en Safari, botón Compartir → “Agregar a inicio”.</p><p><b>Android:</b> en Chrome, menú ⋮ → “Instalar app”.</p>', 'Entendido', 'Cerrar');
   };
+}
+
+// ---------------------------------------------------------------- REGISTRO: emoji y PIN propios
+const EMOJIS = ['🎅', '🤶', '🧝', '⛄', '🦌', '🎄', '⭐', '🎁', '🔔', '🕯️', '❄️', '🍪', '☕', '🍷', '🥂', '🌮', '🫔', '🍫',
+  '🦊', '🐻', '🐧', '🦉', '🐱', '🐶', '🦄', '🐸', '👑', '💎', '🎩', '🎸', '⚽', '🎮', '📚', '🌹', '🌵', '🚀'];
+async function vRegistro() {
+  const primera = yo.registrado === false;
+  let emoji = primera ? null : yo.emoji, pin = '', confirma = null;
+  const pintar = () => {
+    if (!emoji || emoji === 'elegir') {
+      app.innerHTML = `
+        <section class="registro">
+          ${primera ? `<p class="linea">Bienvenido</p><h1 class="hola oro">${h(nombreDe(yo))}</h1>` : encabezado('Mi emoji y mi PIN', 'Elige el que más te guste')}
+          <p class="sub">${primera ? 'Antes de entrar, elige tu emoji. Saldrá junto a tu nombre en la mesa de honor.' : ''}</p>
+          <div class="emojis" role="list">${EMOJIS.map((e) => `<button role="listitem" data-e="${e}" class="${e === yo.emoji && !primera ? 'on' : ''}" aria-label="Elegir ${e}">${e}</button>`).join('')}</div>
+          ${primera ? '' : `<button class="btn sec grande" id="solo-pin">Dejar mi emoji y cambiar solo el PIN</button>`}
+        </section>`;
+      $$('.emojis button').forEach((b) => b.onclick = () => { sonido.tic(); emoji = b.dataset.e; pintar(); });
+      $('#solo-pin') && ($('#solo-pin').onclick = () => { emoji = yo.emoji; pintar(); });
+      return;
+    }
+    const paso = confirma == null ? 'Ahora escribe tu PIN de 4 números' : 'Escríbelo otra vez para confirmar';
+    app.innerHTML = `
+      <section class="login registro">
+        <button class="emoji-grande" id="otro" aria-label="Cambiar emoji">${h(emoji)}</button>
+        <p class="sub">${paso}<br><small class="nota">Solo tú lo vas a saber. Te lo pide cada vez que entres.</small></p>
+        <div class="pin-puntos" aria-live="polite">${'<i></i>'.repeat(4)}</div>
+        <div class="teclado">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => `<button data-k="${k}" ${k === '' ? 'disabled aria-hidden="true"' : ''} aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>
+        ${primera ? '' : '<a class="nota" href="#/mas">Cancelar</a>'}
+      </section>`;
+    $('#otro').onclick = () => { emoji = 'elegir'; pin = ''; confirma = null; pintar(); };
+    const puntos = $$('.pin-puntos i');
+    const marca = () => puntos.forEach((p, i) => p.classList.toggle('on', i < pin.length));
+    const sacude = () => { $('.pin-puntos').classList.add('tiembla'); setTimeout(() => { pin = ''; pintar(); }, 450); };
+    $('.teclado').addEventListener('click', async (e) => {
+      const k = e.target.closest('button')?.dataset.k;
+      if (k == null || k === '') return;
+      sonido.tic();
+      pin = k === '⌫' ? pin.slice(0, -1) : (pin + k).slice(0, 4);
+      marca();
+      if (pin.length < 4) return;
+      if (confirma == null) {
+        if (/^(\d)\1{3}$/.test(pin) || ['1234', '4321', '0123', '9876'].includes(pin)) { toast('Ese PIN es muy fácil de adivinar. Elige otro.', 'error'); return sacude(); }
+        confirma = pin; pin = ''; return pintar();
+      }
+      if (pin !== confirma) { toast('No coinciden. Empecemos de nuevo.', 'error'); confirma = null; return sacude(); }
+      const listo = await intenta(() => api.registrar(pin, emoji));
+      if (!listo) { confirma = null; return sacude(); }
+      yo = listo; recordarFotos(await api.perfiles().catch(() => []));
+      sonido.campanas(); if (primera) confeti();
+      toast(primera ? 'Listo, ya estás en la mesa' : 'Guardado', 'ok');
+      location.hash = '#/';
+    });
+  };
+  pintar();
 }
 
 // ---------------------------------------------------------------- RECIBO DE NÓMINA
@@ -599,7 +676,7 @@ async function vTV() {
         <div class="tv-ticker"><div id="ticker"></div></div></section>`;
     }
     flip($('#tv-rk'), () => {
-      $('#tv-rk').innerHTML = rk.map((x) => `<li data-k="${x.perfil_id}" class="p${x.posicion}"><i class="pos oro">${romano(x.posicion)}</i>${retrato(x)}<b>${h(x.nombre)}</b></li>`).join('');
+      $('#tv-rk').innerHTML = rk.map((x) => `<li data-k="${x.perfil_id}" class="p${x.posicion}"><i class="pos oro">${romano(x.posicion)}</i>${retrato(x)}<b>${h(x.nombre)}${insignia(x)}</b></li>`).join('');
     });
     $('#tv-centro').innerHTML = vivo ? `
       <div class="tv-remate">
@@ -775,16 +852,19 @@ async function vAdmin(tab = 'subastas') {
   }
 
   if (tab === 'qr') {
-    const [juegos, regalos] = await Promise.all([api.juegos(), api.regalos()]);
+    const [juegos, regalos, invit] = await Promise.all([api.juegos(), api.regalos(), api.invitaciones().catch(() => [])]);
     const q = usarDemo ? 'demo' : '';
+    const codigos = new Map(invit.map((i) => [i.perfil_id, i.codigo]));
     const items = [
-      ...perfiles.map((p) => ({ t: nombreDe(p), s: 'Su cartera', url: `${BASE}?u=${p.usuario}${q ? '&demo' : ''}` })),
+      ...perfiles.map((p) => codigos.has(p.id)
+        ? { t: nombreDe(p), s: 'Su invitación: elige emoji y PIN', url: `${BASE}?u=${p.usuario}&c=${codigos.get(p.id)}${q ? '&demo' : ''}` }
+        : { t: nombreDe(p), s: 'Su cartera', url: `${BASE}?u=${p.usuario}${q ? '&demo' : ''}` }),
       ...juegos.map((j) => ({ t: j.nombre, s: 'Para el árbitro', url: `${BASE}?${q}#/arbitro/${j.id}` })),
       ...regalos.map((r) => ({ t: r.nombre, s: 'Pista y cómo va', url: `${BASE}?${q}#/regalo/${r.id}` })),
     ];
     panel.innerHTML = `
       <div class="forma no-print"><h3>QR y etiquetas NFC</h3>
-        <p class="nota">Imprime la hoja y recorta. Para NFC: instala <b>NFC Tools</b> (gratis), elige “Escribir” → “URL” y pega el link de cada quien. Jala en iPhone y Android. Si no compras etiquetas, con el QR basta.</p>
+        <p class="nota">Imprime la hoja y recorta. Dale a cada quien su invitación en la mano: la primera vez que la escanee elige su emoji y su PIN, y desde ahí el código de la invitación ya no sirve. Para NFC: instala <b>NFC Tools</b> (gratis), elige “Escribir” → “URL” y pega el link de cada quien. Jala en iPhone y Android. Si no compras etiquetas, con el QR basta.</p>
         <button class="btn" onclick="print()">${icono('imprimir')} Imprimir hoja</button></div>
       <div class="qr-hoja">${items.map((x, i) => `<div class="qr-carta"><img id="qr${i}" alt="QR de ${h(x.t)}"><b>${h(x.t)}</b><small>${h(x.s)}</small><button class="copiar" data-url="${h(x.url)}">${icono('copiar')} Copiar link</button></div>`).join('')}</div>`;
     $$('.copiar').forEach((b) => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.url); toast('Link copiado', 'ok'); });

@@ -30,6 +30,16 @@ export const api = {
     return this.sesion();
   },
   async logout() { await sb.auth.signOut(); perfilActual = null; },
+  // Cada quien elige su PIN (cambia la contraseña de SU cuenta) y su emoji
+  async registrar(pin, emoji) {
+    if (!/^\d{4}$/.test(pin)) throw new Error('El PIN es de 4 números');
+    ok(await sb.auth.updateUser({ password: passDe(pin) }));
+    await rpc('terminar_registro', { p_emoji: emoji });
+    perfilActual = null;
+    return this.sesion();
+  },
+  // Solo el admin puede leerlas (RLS): son los códigos que van en los QR de invitación
+  invitaciones: async () => ok(await sb.from('invitaciones').select('perfil_id, codigo')),
   async sesion() {
     const { data } = await sb.auth.getSession();
     if (!data.session) return null;

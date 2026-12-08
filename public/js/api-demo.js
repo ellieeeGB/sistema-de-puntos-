@@ -10,7 +10,7 @@ const oyentes = new Set();
 const ahora = () => new Date().toISOString();
 
 function semilla() {
-  const p = (id, usuario, nombre, emoji, rol = 'jugador', participa = true) => ({ id, usuario, nombre, apodo: null, emoji, rol, participa });
+  const p = (id, usuario, nombre, emoji, rol = 'jugador', participa = true) => ({ id, usuario, nombre, apodo: null, emoji, rol, participa, registrado: usuario !== 'mama' });
   const s = {
     seq: 100,
     perfiles: [
@@ -121,7 +121,13 @@ setInterval(() => {
 
 export const api = {
   modo: 'demo',
-  async directorio() { return S.perfiles.map((p) => ({ usuario: p.usuario, apodo: p.apodo || p.nombre, emoji: p.emoji, foto_url: p.foto_url || null })); },
+  async directorio() { return S.perfiles.map((p) => ({ usuario: p.usuario, apodo: p.apodo || p.nombre, emoji: p.emoji, foto_url: p.foto_url || null, registrado: p.registrado !== false })); },
+  async registrar(pin, emoji) {
+    if (!/^\d{4}$/.test(pin)) falla('El PIN es de 4 números');
+    const p = yo() || falla('Primero entra con tu invitación');
+    p.emoji = emoji; p.registrado = true; guardar('perfiles'); return clon(p);
+  },
+  async invitaciones() { soloAdmin(); return S.perfiles.filter((p) => p.registrado === false).map((p) => ({ perfil_id: p.id, codigo: 'demo42' })); },
   async login(usuario) {
     const p = S.perfiles.find((x) => x.usuario === usuario) || falla('No conozco a ese usuario');
     localStorage.setItem(KEY_SESION, p.id);

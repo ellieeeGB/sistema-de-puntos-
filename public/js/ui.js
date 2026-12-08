@@ -33,13 +33,17 @@ export const icono = (nombre, clase = '') =>
 
 // ---- Retratos: la foto real de cada quien, enmarcada como esfera del árbol.
 // Si todavía no hay foto, se ven sus iniciales en dorado.
-const fotos = new Map();
+const fotos = new Map(), emojis = new Map();
 export function recordarFotos(lista = []) {
   for (const p of lista) {
     const url = p.foto_url || null;
-    [p.id, p.perfil_id, p.usuario, p.apodo, p.nombre].forEach((k) => k && fotos.set(k, url));
+    const emo = p.registrado === false ? null : (p.emoji || null);   // el emoji que cada quien eligió
+    [p.id, p.perfil_id, p.usuario, p.apodo, p.nombre].forEach((k) => { if (k) { fotos.set(k, url); emojis.set(k, emo); } });
   }
 }
+const deMapa = (m, p) => [p.id, p.perfil_id, p.usuario, p.apodo, p.nombre].map((k) => k && m.get(k)).find(Boolean) || null;
+export const emojiDe = (p) => (p ? deMapa(emojis, p) : null);
+export const tieneFoto = (p) => !!(p && (p.foto_url || deMapa(fotos, p)));
 const fotoDe = (p) => p.foto_url || fotos.get(p.id) || fotos.get(p.perfil_id) || fotos.get(p.usuario) || fotos.get(p.apodo) || fotos.get(p.nombre);
 export const iniciales = (s) => String(s || '?').replace(/^(t[ií]a|t[ií]o|prima|primo|do[nñ]a?|abuelit[oa])\s+/i, '')
   .split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
@@ -59,7 +63,9 @@ export function retrato(p, clase = '') {
   const url = fotoDe(p);
   return url
     ? `<span class="retrato ${esMonito(p) ? 'mon' : ''} ${clase}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async"></span>`
-    : `<span class="retrato sin ${clase}" aria-hidden="true">${esc(iniciales(p.apodo || p.nombre))}</span>`;
+    : emojiDe(p)
+      ? `<span class="retrato sin emo ${clase}" aria-hidden="true">${esc(emojiDe(p))}</span>`
+      : `<span class="retrato sin ${clase}" aria-hidden="true">${esc(iniciales(p.apodo || p.nombre))}</span>`;
 }
 
 // Números romanos para los lugares de la mesa de honor

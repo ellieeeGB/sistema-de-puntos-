@@ -1,11 +1,10 @@
 [
-  { "usuario": "elliot", "nombre": "Elliot",      "emoji": "🦊", "pin": "1225", "rol": "admin" },
-  { "usuario": "mama",   "nombre": "Mamá",        "emoji": "💐", "pin": "1111" },
-  { "usuario": "papa",   "nombre": "Papá",        "emoji": "🍖", "pin": "2222" },
-  { "usuario": "abue",   "nombre": "Abuelita",    "emoji": "👵", "pin": "3333" },
-  { "usuario": "lupe",   "nombre": "Tía Lupe",    "emoji": "🌮", "pin": "4444" },
-  { "usuario": "beto",   "nombre": "Tío Beto",    "emoji": "🧔", "pin": "5555" },
-  { "usuario": "sofi",   "nombre": "Sofía", "apodo": "Prima Sofi", "emoji": "🦄", "pin": "6666" },
-  { "usuario": "dany",   "nombre": "Daniel", "apodo": "Primo Dany", "emoji": "🎮", "pin": "7777" },
-  { "usuario": "tele",   "nombre": "Pantalla TV", "emoji": "📺", "pin": "0000", "rol": "pantalla" }
+  { "usuario": "elliot", "nombre": "Elliot", "rol": "admin", "pin": "1225" },
+  { "usuario": "mama",   "nombre": "Mamá" },
+  { "usuario": "papa",   "nombre": "Papá" },
+  { "usuario": "abue",   "nombre": "Abuelita" },
+  { "usuario": "ana",    "nombre": "Ana", "apodo": "Tía Ana" },
+  { "usuario": "beto",   "nombre": "Tío Beto" },
+  { "usuario": "sofi",   "nombre": "Sofía", "apodo": "Prima Sofi" },
+  { "usuario": "tele",   "nombre": "Pantalla TV", "emoji": "📺", "rol": "pantalla", "pin": "0000" }
 ]

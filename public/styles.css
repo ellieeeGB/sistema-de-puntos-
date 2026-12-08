@@ -188,6 +188,24 @@ body[data-ruta="tv"] #lazo, body[data-ruta="wrapped"] #lazo { right: 3vw; width:
 .teclado button:disabled { visibility: hidden; }
 .login a.nota { display: inline-block; padding: 10px; }
 
+/* Registro: emoji y PIN propios */
+.registro { text-align: center; padding-top: 3vh; }
+.registro .top { text-align: left; }
+.registro .sub { margin: 14px auto 22px; max-width: 32ch; }
+.emojis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.emojis button {
+  aspect-ratio: 1; min-height: 44px; font-size: 28px; line-height: 1; border-radius: 50%;
+  background: rgba(0,0,0,.18); border: 1px solid var(--filo-suave); transition: transform .12s, border-color .12s;
+}
+.emojis button:active { transform: scale(.92); }
+.emojis button.on { border-color: var(--oro); box-shadow: 0 0 0 2px var(--oro); }
+.emoji-grande {
+  width: 116px; height: 116px; border-radius: 50%; font-size: 58px; line-height: 1; margin: 4px auto 0; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #1E6A50, var(--terciopelo)); border: 0;
+  box-shadow: 0 0 0 2px var(--oro), 0 0 0 7px var(--vino), 0 0 0 8.5px var(--oro), 0 18px 36px rgba(0,0,0,.45);
+}
+.insignia { font-size: .85em; margin-left: 4px; }
+
 /* ---------------------------------------------------------------- CARTERA */
 .cab-inicio { display: flex; justify-content: space-between; align-items: center; padding-right: 40px; }
 #tarjeta { margin-top: 6px; }

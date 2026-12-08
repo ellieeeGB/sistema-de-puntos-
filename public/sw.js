@@ -1,6 +1,6 @@
 // Service worker: guarda la "cáscara" de la app para que abra rápido aunque la red esté lenta.
 // Los datos (Supabase) siempre van a la red: nunca se cachean.
-const CACHE = 'bolo-gala-v2';
+const CACHE = 'bolo-gala-v3';
 const CASCARA = ['./', 'index.html', 'styles.css', 'config.js', 'js/app.js', 'js/fx.js', 'js/ui.js', 'fonts/bodoni-moda-latin-400-normal.woff2', 'fonts/bodoni-moda-latin-400-italic.woff2', 'fonts/jost-latin-400-normal.woff2', 'fonts/jost-latin-500-normal.woff2', 'fonts/pinyon-script-latin-400-normal.woff2', 'js/api-supabase.js', 'js/api-demo.js',
   'vendor/supabase.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 

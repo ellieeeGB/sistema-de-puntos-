@@ -44,16 +44,27 @@ Sin `SUPABASE_URL`, la app arranca en **modo demo**: 8 familiares de mentira, da
 ### 1. Supabase (base de datos)
 1. Crea una cuenta en [supabase.com](https://supabase.com) → **New project** (plan Free).
 2. **Authentication → Sign In / Providers → Email**: deja Email activado y **desactiva "Confirm email"**.
-3. **SQL Editor → New query**: pega y ejecuta `supabase/01_esquema.sql`. Luego `supabase/02_juegos_y_regalos.sql` (juegos y regalos de ejemplo; edítalos antes o después desde el panel) y `supabase/03_fotos.sql` (crea el espacio gratuito para las fotos; solo el admin puede subirlas).
+3. **SQL Editor → New query**: pega y ejecuta `supabase/01_esquema.sql`. Luego `supabase/02_juegos_y_regalos.sql` (juegos y regalos de ejemplo; edítalos antes o después desde el panel), `supabase/03_fotos.sql` (crea el espacio gratuito para las fotos; solo el admin puede subirlas) y `supabase/04_registro.sql` (invitaciones: cada quien elige su emoji y su PIN).
 4. **Project Settings → API**: copia la **Project URL**, la **anon / publishable key** y la **service_role / secret key**. La service_role key solo se usa en tu compu, en el paso 2.
 
 ### 2. Crear a la familia
 ```bash
 npm install
-cp scripts/familia.ejemplo.json scripts/familia.json   # edita nombres, emojis y PINs de 4 dígitos
-SUPABASE_URL=https://TU-PROYECTO.supabase.co SUPABASE_SERVICE_ROLE_KEY=TU_SERVICE_KEY npm run familia
+cp scripts/familia.ejemplo.json scripts/familia.json   # pon usuario y nombre de cada quien
+read -p "Project URL: " SUPABASE_URL
+read -s -p "service_role key: " SUPABASE_SERVICE_ROLE_KEY; echo
+export SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY
+npm run familia
+unset SUPABASE_SERVICE_ROLE_KEY SUPABASE_URL
 ```
-Puedes volver a correrlo para agregar gente o cambiar PINs. `familia.json` está en `.gitignore`: **no lo subas**.
+En `familia.json` cada renglón es una persona: `usuario` (minúsculas, sin espacios; va en su link), `nombre` y, si quieres, `apodo`. **No pongas emoji ni PIN**: el script le crea a cada quien un código de invitación de un solo uso. La primera vez que escanee su QR, elige su emoji y escribe su propio PIN (dos veces); desde ahí el código ya no sirve y nadie más sabe su PIN. Después lo puede cambiar en *Más → Mi emoji y mi PIN*.
+
+- La cuenta `tele` (rol `pantalla`) sí lleva `"pin"`, porque la TV no elige nada. Cámbialo por uno tuyo.
+- Si alguien olvida su PIN, ponle `"pin": "1234"` (o el que sea) en su renglón y vuelve a correr el script: entra con ese y lo cambia en *Mi emoji y mi PIN*.
+- Volver a correr el script no duplica a nadie ni cambia PINs ya elegidos.
+- Si defines `SITIO_URL=https://tu-sitio.pages.dev` antes de correrlo, imprime los links completos de invitación. Si no, los QR del panel admin ya los traen.
+
+`familia.json` está en `.gitignore`: **no lo subas**.
 
 ### 3. GitHub
 Sube la carpeta a un repo (puede ser privado). Confirma que **no** van `familia.json` ni ninguna service key.
@@ -71,7 +82,7 @@ Sube la carpeta a un repo (puede ser privado). Confirma que **no** van `familia.
 ## La noche del evento
 
 1. **Unos días antes:** entra al panel de Supabase. El plan Free **pausa proyectos tras 7 días sin uso**; si está pausado, dale "Restore".
-2. En la app, entra como admin → **Panel admin → QR / NFC → Imprimir hoja**. Recorta los QR y pégalos en lugares de las mesas o en los regalos.
+2. En la app, entra como admin → **Panel admin → QR y NFC → Imprimir hoja**. Los de la familia dicen *Su invitación* mientras esa persona no se registre: dáselos en la mano, porque quien lo escanee primero elige el PIN. Los de juegos y regalos se pegan en las mesas o en los regalos.
    - **Con etiquetas NFC (NTAG213/215):** instala *NFC Tools* (gratis) → *Escribir → Registro → URL* → pega el link de cada persona (botón *Copiar link*). Funciona en iPhone y Android.
 3. **Monitos:** Panel admin → **Fotos** → *Subir monito* en cada quien. Si la imagen tiene fondo de un solo color (rojo, blanco…), la app lo quita sola, recorta al monito y lo guarda como PNG transparente. Donde sale el monito ya no se pone el nombre: la cara lo dice todo. También acepta fotos normales (se recortan en círculo), y quien no tenga nada aparece con sus iniciales en dorado.
 4. **TV o laptop:** abre el link de `tele` (o `/#/tv`) y pon pantalla completa.
@@ -80,6 +91,7 @@ Sube la carpeta a un repo (puede ser privado). Confirma que **no** van `familia.
 7. **Final:** Panel admin → Final → **Revelar el resumen**. La TV pasa sola al resumen.
 
 ### Qué probar en tu celular antes
+- [ ] Registra a alguien de prueba con su invitación (emoji y PIN), y verifica que el mismo QR ya no deje entrar sin PIN.
 - [ ] Entra con tu QR y PIN; toca *Tus puntos* para verlos; inclina el celular.
 - [ ] Desde otro celular, regístrale un juego a alguien: en la TV aparece el anuncio, y en la mesa de honor las filas se mueven.
 - [ ] Abre una subasta con reloj y puja desde dos celulares: el que pierde siente la vibración (Android).
@@ -93,6 +105,7 @@ Sube la carpeta a un repo (puede ser privado). Confirma que **no** van `familia.
 supabase/01_esquema.sql        tablas, RLS, funciones (registrar_resultado, pujar, ranking, wrapped…)
 supabase/02_juegos_y_regalos.sql   datos de ejemplo
 supabase/03_fotos.sql          espacio para fotos (Storage, solo el admin escribe)
+supabase/04_registro.sql       invitaciones: cada quien elige su emoji y su PIN
 public/                        la app (HTML + JS sin build). vendor/ trae supabase-js y qrcode locales
   js/app.js                    pantallas y rutas
   js/api-supabase.js           backend real
@@ -105,7 +118,8 @@ tests/                         pruebas de seguridad y de carrera contra Postgres
 ```
 
 ## Notas honestas
-- **El PIN es de 4 dígitos**: suficiente para una cena familiar, no para un banco de verdad. Supabase limita los intentos de login.
+- **El PIN es de 4 dígitos**: suficiente para una cena familiar, no para un banco de verdad. Supabase limita los intentos de login, y la app no acepta PINs obvios como 1111 o 1234.
+- **La invitación vale hasta que se usa**: quien escanee primero un QR de invitación elige ese PIN. Entrégalos en mano y no los mandes a grupos.
 - **La anon key es pública** (va en el navegador). Eso es normal en Supabase: la protección real son las políticas RLS y las funciones.
 - La función `directorio()` deja ver los apodos y fotos en la pantalla de login sin sesión, para el "toca tu cara". Si no lo quieres, quita el `grant execute … to anon` del final del esquema: igual funcionará con los QR.
 - **Las fotos son públicas por link** (cualquiera con la URL exacta de la imagen puede verla), para que salgan en el login y la TV sin sesión. Los nombres de archivo no se pueden adivinar, pero si prefieres, usa fotos que no te importe compartir.

@@ -25,23 +25,42 @@ for (let page = 1; ; page++) {
   if (data.users.length < 200) break;
 }
 
+const SITIO = (process.env.SITIO_URL || '').replace(/\/$/, '');
+// Código de invitación: 6 caracteres fáciles de leer (sin 0/O ni 1/l/I)
+const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ABC[b % ABC.length]).join('');
+const invitaciones = [];
+
 for (const p of familia) {
-  if (!/^\d{4}$/.test(String(p.pin))) { console.error(`✗ ${p.usuario}: el PIN debe ser de 4 dígitos`); continue; }
+  if (!/^[a-z0-9_-]{2,30}$/.test(p.usuario || '')) { console.error(`✗ "${p.usuario}": el usuario va en minúsculas, sin espacios ni acentos`); continue; }
+  if (p.pin != null && !/^\d{4}$/.test(String(p.pin))) { console.error(`✗ ${p.usuario}: el PIN debe ser de 4 dígitos`); continue; }
   const email = `${p.usuario}@${EMAIL_DOMINIO}`;
-  const password = `navidad-${p.pin}`;
   let id = existentes.get(email);
-  if (id) {
-    const { error } = await sb.auth.admin.updateUserById(id, { password });
-    if (error) { console.error(`✗ ${p.usuario}:`, error.message); continue; }
-  } else {
+  const nuevo = !id;
+  // Con "pin": esa persona entra con ese PIN (la tele, o si alguien olvidó el suyo).
+  // Sin "pin": si es nueva, recibe un código de invitación y ella elige su PIN y su emoji.
+  const codigo = p.pin == null && nuevo ? nuevoCodigo() : null;
+  const password = p.pin != null ? `navidad-${p.pin}` : codigo ? `navidad-${codigo}` : null;
+  if (nuevo) {
     const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
     if (error) { console.error(`✗ ${p.usuario}:`, error.message); continue; }
     id = data.user.id;
+  } else if (password) {
+    const { error } = await sb.auth.admin.updateUserById(id, { password });
+    if (error) { console.error(`✗ ${p.usuario}:`, error.message); continue; }
   }
-  const { error } = await sb.from('perfiles').upsert({
-    id, usuario: p.usuario, nombre: p.nombre, apodo: p.apodo || null, emoji: p.emoji || '🎅',
-    rol: p.rol || 'jugador', participa: p.rol !== 'pantalla',
-  });
-  console.log(error ? `✗ ${p.usuario}: ${error.message}` : `✓ ${p.emoji || '🎅'} ${p.nombre} (${p.usuario}) · ${p.rol || 'jugador'}`);
+  const fila = { id, usuario: p.usuario, nombre: p.nombre, apodo: p.apodo || null, rol: p.rol || 'jugador', participa: p.rol !== 'pantalla' };
+  if (p.emoji) fila.emoji = p.emoji;                 // si no lo pones, lo elige cada quien
+  if (nuevo) fila.registrado = p.pin != null;        // con PIN puesto, ya no pasa por la invitación
+  const { error } = await sb.from('perfiles').upsert(fila);
+  if (error) { console.error(`✗ ${p.usuario}: ${error.message}`); continue; }
+  if (codigo) {
+    const { error: e2 } = await sb.from('invitaciones').upsert({ perfil_id: id, codigo });
+    if (e2) { console.error(`✗ ${p.usuario}: ${e2.message} (¿ya corriste supabase/04_registro.sql?)`); continue; }
+    invitaciones.push(`  ${p.nombre}: ${SITIO || ''}/?u=${p.usuario}&c=${codigo}`);
+  }
+  const estado = codigo ? 'invitación lista' : p.pin != null ? 'entra con el PIN que pusiste' : 'sin cambios en su PIN';
+  console.log(`✓ ${p.nombre} (${p.usuario}) · ${p.rol || 'jugador'} · ${estado}`);
 }
-console.log('\nListo. Genera los QR desde Panel admin → QR / NFC.');
+if (invitaciones.length) console.log(`\nLinks de invitación (también salen dentro de los QR del panel admin):\n${invitaciones.join('\n')}`);
+console.log('\nListo. Imprime los QR desde Panel admin → QR y NFC: cada quien escanea el suyo, elige su emoji y pone su PIN.');
