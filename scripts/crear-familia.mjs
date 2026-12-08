@@ -8,13 +8,18 @@
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, EMAIL_DOMINIO = 'navidad.example.com' } = process.env;
+const { SUPABASE_SERVICE_ROLE_KEY, EMAIL_DOMINIO = 'navidad.example.com' } = process.env;
+// Acepta la URL aunque venga con /rest/v1/, una diagonal al final o espacios: solo usa https://xxxx.supabase.co
+let SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
+try { if (SUPABASE_URL) SUPABASE_URL = new URL(SUPABASE_URL).origin; }
+catch { console.error(`La Project URL no se ve bien: "${SUPABASE_URL}". Debe ser como https://abcdefgh.supabase.co`); process.exit(1); }
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error('Faltan SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (Supabase > Project Settings > API).');
   process.exit(1);
 }
 const familia = JSON.parse(readFileSync(new URL('./familia.json', import.meta.url)));
-const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+console.log(`Conectando a ${SUPABASE_URL}…`);
+const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.trim(), { auth: { persistSession: false } });
 
 // Trae todos los usuarios existentes para no duplicar
 const existentes = new Map();
