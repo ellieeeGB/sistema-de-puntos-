@@ -28,6 +28,7 @@ if (rolLlave === 'anon' || llave.startsWith('sb_publishable_')) {
   process.exit(1);
 }
 console.log(`Conectando a ${SUPABASE_URL}…`);
+console.log(`Lista (scripts/familia.json): ${familia.map((p) => p.nombre).join(', ')}\n`);
 const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.trim(), { auth: { persistSession: false } });
 
 // Trae todos los usuarios existentes para no duplicar
@@ -37,6 +38,24 @@ for (let page = 1; ; page++) {
   if (error) throw error;
   data.users.forEach((u) => existentes.set(u.email, u.id));
   if (data.users.length < 200) break;
+}
+
+// Perfiles que ya existen en la base (si falla aquí, faltan permisos: supabase/05_permisos.sql)
+const { data: filas, error: ePerf } = await sb.from('perfiles').select('id');
+if (ePerf) {
+  console.error(`⛔ ${ePerf.message}`);
+  console.error('   Corre supabase/05_permisos.sql en Supabase > SQL Editor y vuelve a intentar.');
+  process.exit(1);
+}
+const conPerfil = new Set(filas.map((f) => f.id));
+
+// Cuentas que quedaron a medias (sin perfil) y que ya no están en familia.json: se borran
+const enLista = new Set(familia.map((p) => `${p.usuario}@${EMAIL_DOMINIO}`));
+for (const [email, id] of existentes) {
+  if (!email?.endsWith(`@${EMAIL_DOMINIO}`) || enLista.has(email) || conPerfil.has(id)) continue;
+  const { error } = await sb.auth.admin.deleteUser(id);
+  console.log(error ? `✗ no pude borrar ${email}: ${error.message}` : `🧹 borré la cuenta sobrante ${email.split('@')[0]}`);
+  if (!error) existentes.delete(email);
 }
 
 const SITIO = (process.env.SITIO_URL || '').replace(/\/$/, '');
@@ -50,12 +69,12 @@ for (const p of familia) {
   if (p.pin != null && !/^\d{4}$/.test(String(p.pin))) { console.error(`✗ ${p.usuario}: el PIN debe ser de 4 dígitos`); continue; }
   const email = `${p.usuario}@${EMAIL_DOMINIO}`;
   let id = existentes.get(email);
-  const nuevo = !id;
+  const nuevo = !id || !conPerfil.has(id);   // sin perfil = quedó a medias: se trata como nueva
   // Con "pin": esa persona entra con ese PIN (la tele, o si alguien olvidó el suyo).
   // Sin "pin": si es nueva, recibe un código de invitación y ella elige su PIN y su emoji.
   const codigo = p.pin == null && nuevo ? nuevoCodigo() : null;
   const password = p.pin != null ? `navidad-${p.pin}` : codigo ? `navidad-${codigo}` : null;
-  if (nuevo) {
+  if (!id) {
     const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
     if (error) { console.error(`✗ ${p.usuario}:`, error.message); continue; }
     id = data.user.id;

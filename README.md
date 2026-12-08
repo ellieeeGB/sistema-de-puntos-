@@ -44,7 +44,7 @@ Sin `SUPABASE_URL`, la app arranca en **modo demo**: 8 familiares de mentira, da
 ### 1. Supabase (base de datos)
 1. Crea una cuenta en [supabase.com](https://supabase.com) → **New project** (plan Free).
 2. **Authentication → Sign In / Providers → Email**: deja Email activado y **desactiva "Confirm email"**.
-3. **SQL Editor → New query**: pega y ejecuta `supabase/01_esquema.sql`. Luego `supabase/02_juegos_y_regalos.sql` (juegos y regalos de ejemplo; edítalos antes o después desde el panel), `supabase/03_fotos.sql` (crea el espacio gratuito para las fotos; solo el admin puede subirlas) y `supabase/04_registro.sql` (invitaciones: cada quien elige su emoji y su PIN).
+3. **SQL Editor → New query**: pega y ejecuta `supabase/01_esquema.sql`. Luego `supabase/02_juegos_y_regalos.sql` (juegos y regalos de ejemplo; edítalos antes o después desde el panel), `supabase/03_fotos.sql` (crea el espacio gratuito para las fotos; solo el admin puede subirlas) `supabase/04_registro.sql` (invitaciones: cada quien elige su emoji y su PIN) y `supabase/05_permisos.sql` (los proyectos nuevos de Supabase no dan permisos de tablas por defecto).
 4. **Project Settings → API**: copia la **Project URL**, la **anon / publishable key** y la **service_role / secret key**. La service_role key solo se usa en tu compu, en el paso 2.
 
 ### 2. Crear a la familia
@@ -106,6 +106,7 @@ supabase/01_esquema.sql        tablas, RLS, funciones (registrar_resultado, puja
 supabase/02_juegos_y_regalos.sql   datos de ejemplo
 supabase/03_fotos.sql          espacio para fotos (Storage, solo el admin escribe)
 supabase/04_registro.sql       invitaciones: cada quien elige su emoji y su PIN
+supabase/05_permisos.sql       permisos de tablas explícitos (necesario en proyectos nuevos)
 public/                        la app (HTML + JS sin build). vendor/ trae supabase-js y qrcode locales
   js/app.js                    pantallas y rutas
   js/api-supabase.js           backend real
