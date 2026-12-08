@@ -1,0 +1,10 @@
+// Publicación en Cloudflare Workers (solo archivos estáticos, gratis).
+// El nombre tiene que ser igual al del Worker en Cloudflare.
+{
+  "name": "sistema-de-puntos",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public"
+  }
+}
