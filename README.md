@@ -1,4 +1,9 @@
-# Banco del Bolo
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/portada/banner-oscuro.svg">
+<img src="docs/portada/banner-claro.svg" width="100%" alt="Banco del Bolo">
+</picture>
+</p>
 
 La cartera de puntos de Nochebuena, con estilo de cena de gala: terciopelo verde, filos dorados y un monito navideño con la cara de cada familiar bailando en su cartera. Hay una **mesa de honor secreta** (se ve el orden, nunca los puntos), **subasta en vivo** de regalos, pantalla para la **TV**, **recibo de nómina navideña** y un **resumen de la noche** al final.
 
