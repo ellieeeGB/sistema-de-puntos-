@@ -502,11 +502,12 @@ async function vArbitro(idJuego) {
 
 // ---------------------------------------------------------------- MÁS
 async function vMas() {
-  const aj = await api.ajustes();
+  const [aj, juegos] = await Promise.all([api.ajustes(), api.juegos()]);
+  const esArbitro = yo.rol === 'admin' || juegos.some((j) => j.arbitro_id === yo.id);
   app.innerHTML = `
     ${encabezado('Más', h(aj.nombre_evento))}
     <div class="lista-mas">
-      <a href="#/arbitro">${icono('silbato')}<span>Árbitro<small>Registrar quién ganó un juego</small></span></a>
+      ${esArbitro ? `<a href="#/arbitro">${icono('silbato')}<span>Árbitro<small>Registrar quién ganó un juego</small></span></a>` : ''}
       <a href="#/recibo">${icono('recibo')}<span>Mi recibo de nómina<small>Percepciones, deducciones y el SAT navideño</small></span></a>
       ${aj.revelado || yo.rol === 'admin'
         ? `<a href="#/wrapped">${icono('estrella')}<span>El resumen de la noche<small>La estrella de la noche, el más espléndido…</small></span></a>`
