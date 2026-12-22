@@ -529,3 +529,5 @@ body:not([data-ruta="tv"]) .anuncio { display: none; }
 
 .tv-burla { font-size: min(1.5vw, 2.5vh); color: var(--tenue); font-style: italic; margin: -.6vh 0 1.4vh; max-width: 34ch; }
 .tv-espera .tv-burla { margin: 1.6vh 0 1vh; }
+
+button, a, .teclado button, .emojis button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
