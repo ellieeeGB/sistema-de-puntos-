@@ -176,7 +176,7 @@ async function vigilarMiDinero(tablas) {
     const s = await api.miSaldo();
     if (ultimoTotal != null && s.total > ultimoTotal) {
       sonido.moneda(); vibrar([60, 40, 120]); confeti(80);
-      toast(`Te cayeron ${s.total - ultimoTotal} puntos. Presume con cuidado`, 'ok');
+      toast(`Te cayeron ${s.total - ultimoTotal} puntos. Fue pura suerte, no te lo creas`, 'ok');
     }
     ultimoTotal = s.total;
   }
@@ -185,7 +185,7 @@ async function vigilarMiDinero(tablas) {
     for (const r of abiertos) {
       const [top] = await api.pujas(r.id);
       const voy = top?.perfil_id === yo.id;
-      if (liderando.get(r.id) && !voy) { sonido.superado(); vibrar([200, 80, 200]); toast(`Te están quitando ${r.nombre}. ¿Vas a dejar que pase?`, 'error'); }
+      if (liderando.get(r.id) && !voy) { sonido.superado(); vibrar([200, 80, 200]); toast(`Te robaron ${r.nombre} en tu cara. ¿Vas a dejar que te pisen así?`, 'error'); }
       liderando.set(r.id, voy);
     }
   }
@@ -290,7 +290,7 @@ async function vInicio() {
     </div>
 
     <h2 class="titulo">Tus movimientos</h2>
-    <ul class="movs">${movs.length ? movs.map(filaMov).join('') : '<li class="vacio">Todavía no tienes movimientos. Estás en ceros; ya empieza a jugar, no te quedes de adorno.</li>'}</ul>
+    <ul class="movs">${movs.length ? movs.map(filaMov).join('') : '<li class="vacio">Todavía no tienes movimientos. Estás en ceros, como tu futuro en estos juegos. Mueve algo, no estorbes.</li>'}</ul>
     ${nav('')}`;
 
   const pintaSaldo = () => {
@@ -363,7 +363,7 @@ async function vSubasta(idFoco) {
     app.innerHTML = `
       ${encabezado(idFoco ? 'Regalo misterioso' : 'La subasta', saldo ? `Tienes <b>${n(saldo.disponible)}</b> puntos libres para ofertar` : '', idFoco ? `<a class="icono" href="#/subasta" aria-label="Ver todos">${icono('cerrar')}</a>` : '')}
       ${abiertos.map((r) => tarjetaSubasta(r, pujasPor[r.id], quien, saldo)).join('')}
-      ${!abiertos.length && !idFoco ? '<div class="vacio">No hay ninguna subasta abierta. Cuando empiece una, aparece aquí al instante. Ve calentando el dedo.</div>' : ''}
+      ${!abiertos.length && !idFoco ? '<div class="vacio">No hay ninguna subasta abierta. Cuando empiece una, aparece aquí al instante. Ve calentando el dedo, que a ti siempre te ganan.</div>' : ''}
       ${grupo('Próximos regalos', lista.filter((r) => r.estado === 'disponible'), (r) => `Desde ${n(r.precio_minimo)} puntos`)}
       ${grupo('Ya tienen dueño', lista.filter((r) => r.estado === 'vendido'), (r) => `${h(nombreDe(quien(r.ganador_id)))} · ${n(r.precio_final)} puntos`)}
       ${nav('subasta')}`;
@@ -374,7 +374,7 @@ async function vSubasta(idFoco) {
       b.disabled = true;
       const r = await intenta(() => api.pujar(rid, monto));
       b.disabled = false;
-      if (r) { sonido.puja(); vibrar(40); toast(`Ofertaste ${n(monto)} puntos. Que no te la ganen`, 'ok'); }
+      if (r) { sonido.puja(); vibrar(40); toast(`Ofertaste ${n(monto)} puntos. Seguro te la ganan igual`, 'ok'); }
     });
     clearInterval(timer);
     timer = setInterval(() => $$('[data-cierra]').forEach(tickReloj), 250);
@@ -404,14 +404,14 @@ function tarjetaSubasta(r, pujas, quien, saldo) {
       <div class="rem-puja">
         <span>${top ? 'Oferta más alta' : 'Precio de salida'}</span>
         <strong class="oro">${n(top ? top.monto : r.precio_minimo)}</strong>
-        <em>${top ? (voy ? 'Vas ganando tú. Disfrútalo mientras dure' : `${retrato(lider || {})} Va ganando ${h(nombreDe(lider))}`) : 'Nadie ha ofertado. Qué miedo les da'}</em>
+        <em>${top ? (voy ? 'Vas ganando tú. Disfrútalo, que no te va a durar' : `${retrato(lider || {})} Va ganando ${h(nombreDe(lider))}`) : 'Nadie ha ofertado. Puro cobarde en esta familia'}</em>
       </div>
       ${saldo && !voy ? `
         <div class="rem-botones">
           ${opciones.map((m) => `<button class="btn" data-regalo="${r.id}" data-pujar="${m}">Ofrecer ${m}</button>`).join('')}
           <div class="otro"><label class="sr" for="monto-${r.id}">Otra cantidad</label><input id="monto-${r.id}" type="number" inputmode="numeric" min="${minimo}" placeholder="Otra cantidad"><button class="btn sec" data-regalo="${r.id}" data-pujar="">Ofrecer</button></div>
         </div>
-        ${!opciones.length ? `<p class="nota">No te alcanza ni para la oferta mínima (${n(minimo)}). A ganar más juegos, ¿no?</p>` : ''}` : ''}
+        ${!opciones.length ? `<p class="nota">No te alcanza ni para la oferta mínima (${n(minimo)}). Ni para eso sirves en los juegos, ¿verdad?</p>` : ''}` : ''}
       ${pujas.length ? `<ul class="historial">${pujas.slice(0, 5).map((p) => `<li><span>${h(nombreDe(quien(p.perfil_id)))}</span><b>${n(p.monto)}</b><small>${hace(p.creado_en)}</small></li>`).join('')}</ul>` : ''}
     </article>`;
 }
@@ -438,7 +438,7 @@ function celebrarVenta(r) {
   sonido.martillo();
   const soyYo = r.ganador === nombreDe(yo);
   if (soyYo) { confeti(160); vibrar([100, 50, 100, 50, 300]); }
-  toast(soyYo ? `Es tuyo, por ${n(r.monto)} puntos. Ya no hay devoluciones` : `Vendido a ${r.ganador} por ${n(r.monto)} puntos. Otro que sí supo gastar`, soyYo ? 'ok' : 'info');
+  toast(soyYo ? `Es tuyo, por ${n(r.monto)} puntos. Nadie te lo quita, aunque te lo mereces menos que otros` : `Vendido a ${r.ganador} por ${n(r.monto)} puntos. Y eso que ni lo necesitaba`, soyYo ? 'ok' : 'info');
 }
 
 // ---------------------------------------------------------------- ÁRBITRO
@@ -455,7 +455,7 @@ async function vArbitro(idJuego) {
           <span class="juego-em" aria-hidden="true">${h(j.emoji)}</span>
           <span><b>${h(j.nombre)}</b><small>${j.estado === 'terminado' ? 'Ya quedó registrado' : `Árbitro: ${h(nombreDe(quien(j.arbitro_id)))}`}</small></span>
           <em class="oro">${Object.values(j.tabla_puntos).join(' · ')}</em>
-        </a>`).join('')}</div>` : '<div class="vacio">Esta noche no te toca ser árbitro. Te salvaste de que te reclamen.</div>'}
+        </a>`).join('')}</div>` : '<div class="vacio">Esta noche no te toca ser árbitro. Mejor, porque harías trampa y todos lo sabemos.</div>'}
       ${nav('mas')}`;
     vista.refrescar = (t) => t.has('juegos') && vArbitro();
     return;
@@ -472,7 +472,7 @@ async function vArbitro(idJuego) {
     ${encabezado(`${h(juego.nombre)}`, 'Toca a los ganadores en orden: primero, segundo, tercero', `<a class="icono" href="#/arbitro" aria-label="Regresar">${icono('cerrar')}</a>`)}
     <div class="tabla-pts">${Object.entries(juego.tabla_puntos).map(([l, p]) => `<span>${ordinal(Number(l))} lugar<b class="oro">+${p}</b></span>`).join('')}</div>
     <div class="caras elegir">${candidatos.map((p) => `<button class="cara" data-id="${p.id}" aria-pressed="false"><i class="lugar-ficha"></i>${retrato(p)}<b>${h(nombreDe(p))}</b></button>`).join('')}</div>
-    <p class="nota">Tú no apareces porque el árbitro no puede premiarse. Sí, ya pensamos en esa trampa.</p>
+    <p class="nota">Tú no apareces porque el árbitro no puede premiarse. Sí, ya pensamos en esa trampa. Te conocemos.</p>
     <button class="btn grande" id="registrar" disabled>Registrar ganadores</button>
     ${nav('mas')}`;
   const pinta = () => {
@@ -563,15 +563,15 @@ async function vRegistro() {
       marca();
       if (pin.length < 4) return;
       if (confirma == null) {
-        if (/^(\d)\1{3}$/.test(pin) || ['1234', '4321', '0123', '9876'].includes(pin)) { toast('Ese PIN lo adivina hasta tu abuelita. Elige otro.', 'error'); return sacude(); }
+        if (/^(\d)\1{3}$/.test(pin) || ['1234', '4321', '0123', '9876'].includes(pin)) { toast('Ese PIN lo adivina hasta un niño de 5 años. Elige otro.', 'error'); return sacude(); }
         confirma = pin; pin = ''; return pintar();
       }
-      if (pin !== confirma) { toast('No coinciden. Son 4 números, tú puedes.', 'error'); confirma = null; return sacude(); }
+      if (pin !== confirma) { toast('No coinciden. Son 4 números y ni eso. Otra vez.', 'error'); confirma = null; return sacude(); }
       const listo = await intenta(() => api.registrar(pin, emoji));
       if (!listo) { confirma = null; return sacude(); }
       yo = listo; recordarFotos(await api.perfiles().catch(() => []));
       sonido.campanas(); if (primera) confeti();
-      toast(primera ? 'Listo, ya estás en la mesa. Que no te humillen' : 'Guardado', 'ok');
+      toast(primera ? 'Listo, ya estás en la mesa. Prepárate para que te humillen' : 'Guardado', 'ok');
       location.hash = '#/';
     });
   };
@@ -754,7 +754,7 @@ async function vAdmin(tab = 'subastas') {
       if (a === 'abrir') await intenta(() => api.abrirSubasta(id, null), 'Subasta abierta');
       if (a === 'abrirT') await intenta(() => api.abrirSubasta(id, aj.segundos_subasta), 'Subasta abierta con reloj');
       if (a === 'cerrar' && await confirmar('<h3>¿Cerrar la subasta?</h3><p>Se lo lleva quien tenga la oferta más alta.</p>', 'Vendido')) {
-        const r = await intenta(() => api.cerrarSubasta(id)); if (r?.vendido) celebrarVenta(r); else if (r) toast('Nadie ofertó; regresa a la lista. Qué desprecio', 'info');
+        const r = await intenta(() => api.cerrarSubasta(id)); if (r?.vendido) celebrarVenta(r); else if (r) toast('Nadie ofertó; regresa a la lista. Ni sus propios dueños lo quieren', 'info');
       }
       if (a === 'borrar' && await confirmar('<h3>¿Borrar este regalo?</h3>', 'Borrar')) await intenta(() => api.borrarRegalo(id));
       recargar();
