@@ -628,17 +628,17 @@ async function vWrapped() {
     <p class="w-titulo">${titulo}</p>${!emoji && esMonito(p) ? '' : `<h2 class="w-quien oro">${h(p.nombre)}</h2>`}<p class="w-linea">${linea}</p></div>`;
   const pl = (k, uno, varios) => (k === 1 ? uno : varios);
   const slides = [
-    `<div class="w-intro">${logo()}<p class="w-script">El resumen de la noche</p><p>${h(aj.nombre_evento)}. Aquí no se perdona nada. Toca para continuar.</p></div>`,
-    `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante oro">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} ${pl(w.totales.juegos, 'juego', 'juegos')}, con ${w.totales.pujas} ${pl(w.totales.pujas, 'oferta', 'ofertas')} en la subasta. Hubo quien se lo tomó demasiado en serio.</p></div>`,
-    w.mvp && premio('La estrella de la noche', w.mvp, `Ganó ${n(w.mvp.valor)} puntos en ${w.mvp.premios} ${pl(w.mvp.premios, 'juego', 'juegos')}. Ya déjale algo a los demás.`),
-    w.remontada && premio('La resurrección', w.remontada, `Subió ${w.remontada.valor} ${pl(w.remontada.valor, 'lugar', 'lugares')} desde el fondo. Estaba hasta abajo y ahí no se quedó.`),
-    w.gastador && premio('El que no sabe ahorrar', w.gastador, `Soltó ${n(w.gastador.valor)} puntos en la subasta. Que alguien le esconda la cartera.`),
-    w.tacano && premio('El más codo', w.tacano, `Guardó ${n(w.tacano.valor)} puntos sin gastar ni uno. Se nota que le duele soltar.`),
-    w.regalo && premio('El regalo que causó pleitos', w.regalo, `${w.regalo.valor} ${pl(w.regalo.valor, 'oferta', 'ofertas')}. Se dijeron cosas que no se dicen en Nochebuena.`, w.regalo.emoji || '🎁'),
-    w.pujador && premio('El dedo más rápido', w.pujador, `Ofertó ${w.pujador.valor} ${pl(w.pujador.valor, 'vez', 'veces')}. Ya le salió callo en el pulgar.`),
+    `<div class="w-intro">${logo()}<p class="w-script">El resumen de la noche</p><p>${h(aj.nombre_evento)}. Aquí no se perdona nada, y menos a los que perdieron. Toca para continuar.</p></div>`,
+    `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante oro">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} ${pl(w.totales.juegos, 'juego', 'juegos')}, con ${w.totales.pujas} ${pl(w.totales.pujas, 'oferta', 'ofertas')} en la subasta. Hubo quien se lo tomó como si le fuera la vida en ello. Qué pena.</p></div>`,
+    w.mvp && premio('La estrella de la noche', w.mvp, `Ganó ${n(w.mvp.valor)} puntos en ${w.mvp.premios} ${pl(w.mvp.premios, 'juego', 'juegos')}. Ya párale, que los demás también venían a jugar.`),
+    w.remontada && premio('La resurrección', w.remontada, `Subió ${w.remontada.valor} ${pl(w.remontada.valor, 'lugar', 'lugares')} desde el fondo. Iba tan hasta abajo que cualquier cosa contaba como subir.`),
+    w.gastador && premio('El que no sabe ahorrar', w.gastador, `Soltó ${n(w.gastador.valor)} puntos en la subasta. Los soltó como si crecieran en el árbol. Así se explica todo.`),
+    w.tacano && premio('El más codo', w.tacano, `Guardó ${n(w.tacano.valor)} puntos sin gastar ni uno. Se va a morir con ellos y ni así los va a disfrutar.`),
+    w.regalo && premio('El regalo que causó pleitos', w.regalo, `${w.regalo.valor} ${pl(w.regalo.valor, 'oferta', 'ofertas')}. Se acabó la paz de Nochebuena y se vio quién quiere a quién.`, w.regalo.emoji || '🎁'),
+    w.pujador && premio('El dedo más rápido', w.pujador, `Ofertó ${w.pujador.valor} ${pl(w.pujador.valor, 'vez', 'veces')}. Ya le salió callo en el pulgar; en el cerebro, nada.`),
     `<div class="w-final"><p class="w-script">La tabla de la verdad</p>
       <ol class="w-tabla">${w.tabla.map((g, k) => `<li><i class="oro">${romano(k + 1)}</i>${retrato(g)}<span>${h(g.nombre)}<small>ganó ${g.ganado} · gastó ${g.gastado}</small></span><b class="oro">${g.saldo}</b></li>`).join('')}</ol>
-      <p>Feliz Navidad, familia. Los de abajo pueden fingir que no les importó.</p></div>`,
+      <p>Feliz Navidad, familia. Los de abajo pueden fingir que no les importó, pero ya quedó registrado.</p></div>`,
   ].filter(Boolean);
   let i = 0, auto;
   app.innerHTML = `<section class="wrapped"><div class="w-barras">${slides.map(() => '<i><b></b></i>').join('')}</div><div id="w-slide" aria-live="polite"></div>
