@@ -626,18 +626,19 @@ async function vWrapped() {
   const premio = (titulo, p, linea, emoji) => `
     <div class="w-premio"><div class="colgante">${emoji ? `<i class="hilo"></i><span class="esfera grande"><i class="esf-cap" aria-hidden="true"></i><span class="retrato sin emo" aria-hidden="true">${h(emoji)}</span></span>` : figura(p, 'grande')}</div>
     <p class="w-titulo">${titulo}</p>${!emoji && esMonito(p) ? '' : `<h2 class="w-quien oro">${h(p.nombre)}</h2>`}<p class="w-linea">${linea}</p></div>`;
+  const pl = (k, uno, varios) => (k === 1 ? uno : varios);
   const slides = [
-    `<div class="w-intro">${logo()}<p class="w-script">El resumen de la noche</p><p>${h(aj.nombre_evento)}. Toca para continuar.</p></div>`,
-    `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante oro">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} juegos, y hubo ${w.totales.pujas} ofertas en la subasta.</p></div>`,
-    w.mvp && premio('La estrella de la noche', w.mvp, `Ganó ${n(w.mvp.valor)} puntos en ${w.mvp.premios} juegos. Impecable.`),
-    w.remontada && premio('La gran remontada', w.remontada, `Subió ${w.remontada.valor} lugares desde su peor momento. Nunca se rindió.`),
-    w.gastador && premio('El más espléndido', w.gastador, `Invirtió ${n(w.gastador.valor)} puntos en la subasta. Generosidad pura.`),
-    w.tacano && premio('El más ahorrador', w.tacano, `Guardó ${n(w.tacano.valor)} puntos sin gastar. Por no decir codo.`),
-    w.regalo && premio('El regalo más disputado', w.regalo, `${w.regalo.valor} ofertas. Hubo tensión en la mesa.`, w.regalo.emoji || '🎁'),
-    w.pujador && premio('El dedo más rápido', w.pujador, `Ofertó ${w.pujador.valor} veces. No soltó el celular.`),
-    `<div class="w-final"><p class="w-script">Los números de la noche</p>
+    `<div class="w-intro">${logo()}<p class="w-script">El resumen de la noche</p><p>${h(aj.nombre_evento)}. Aquí no se perdona nada. Toca para continuar.</p></div>`,
+    `<div class="w-intro"><p class="w-chico">Esta noche se repartieron</p><div class="w-gigante oro">${n(w.totales.puntos_repartidos)}</div><p>puntos en ${w.totales.juegos} ${pl(w.totales.juegos, 'juego', 'juegos')}, con ${w.totales.pujas} ${pl(w.totales.pujas, 'oferta', 'ofertas')} en la subasta. Hubo quien se lo tomó demasiado en serio.</p></div>`,
+    w.mvp && premio('La estrella de la noche', w.mvp, `Ganó ${n(w.mvp.valor)} puntos en ${w.mvp.premios} ${pl(w.mvp.premios, 'juego', 'juegos')}. Ya déjale algo a los demás.`),
+    w.remontada && premio('La resurrección', w.remontada, `Subió ${w.remontada.valor} ${pl(w.remontada.valor, 'lugar', 'lugares')} desde el fondo. Estaba hasta abajo y ahí no se quedó.`),
+    w.gastador && premio('El que no sabe ahorrar', w.gastador, `Soltó ${n(w.gastador.valor)} puntos en la subasta. Que alguien le esconda la cartera.`),
+    w.tacano && premio('El más codo', w.tacano, `Guardó ${n(w.tacano.valor)} puntos sin gastar ni uno. Se nota que le duele soltar.`),
+    w.regalo && premio('El regalo que causó pleitos', w.regalo, `${w.regalo.valor} ${pl(w.regalo.valor, 'oferta', 'ofertas')}. Se dijeron cosas que no se dicen en Nochebuena.`, w.regalo.emoji || '🎁'),
+    w.pujador && premio('El dedo más rápido', w.pujador, `Ofertó ${w.pujador.valor} ${pl(w.pujador.valor, 'vez', 'veces')}. Ya le salió callo en el pulgar.`),
+    `<div class="w-final"><p class="w-script">La tabla de la verdad</p>
       <ol class="w-tabla">${w.tabla.map((g, k) => `<li><i class="oro">${romano(k + 1)}</i>${retrato(g)}<span>${h(g.nombre)}<small>ganó ${g.ganado} · gastó ${g.gastado}</small></span><b class="oro">${g.saldo}</b></li>`).join('')}</ol>
-      <p>Feliz Navidad, familia.</p></div>`,
+      <p>Feliz Navidad, familia. Los de abajo pueden fingir que no les importó.</p></div>`,
   ].filter(Boolean);
   let i = 0, auto;
   app.innerHTML = `<section class="wrapped"><div class="w-barras">${slides.map(() => '<i><b></b></i>').join('')}</div><div id="w-slide" aria-live="polite"></div>
