@@ -513,7 +513,7 @@ async function vMas() {
         ? `<a href="#/wrapped">${icono('estrella')}<span>El resumen de la noche<small>La estrella de la noche, el más espléndido…</small></span></a>`
         : `<div class="off">${icono('candado')}<span>El resumen de la noche<small>Se revela al final de la noche</small></span></div>`}
       <a href="#/registro">${icono('ajuste')}<span>Mi emoji y mi PIN<small>Cámbialos cuando quieras</small></span></a>
-      <a href="#/tv">${icono('tele')}<span>Modo pantalla<small>Para proyectar en la sala</small></span></a>
+      ${yo.rol === 'admin' ? `<a href="#/tv">${icono('tele')}<span>Modo pantalla<small>Para proyectar en la sala</small></span></a>` : ''}
       ${yo.rol === 'admin' ? `<a href="#/admin">${icono('panel')}<span>Panel del admin<small>Juegos, subasta, puntos, fotos y QR</small></span></a>` : ''}
       <button id="instalar">${icono('instalar')}<span>Instalar como app<small>En la pantalla de inicio de tu celular</small></span></button>
     </div>
