@@ -659,6 +659,15 @@ async function vWrapped() {
 }
 
 // ---------------------------------------------------------------- MODO TELE
+const BURLAS_TV = [
+  'Mientras tanto, alguien ya está pensando en hacer trampa.',
+  'Si ves tu lugar y te da pena, la solución es ganar un juego.',
+  'Los puntos no se acaban, pero la paciencia de la familia sí.',
+  'Hay quien guarda sus puntos y hay quien guarda rencor. Casi siempre es la misma persona.',
+  'El último lugar también es un lugar. Uno muy triste, pero lugar.',
+  'Si no estás en la tabla de arriba, no digas que fue mala suerte.',
+  'Alguien por ahí ya se cree ganador. Que disfrute el momento.',
+];
 async function vTV() {
   document.body.dataset.ruta = 'tv';
   let timer;
@@ -668,12 +677,13 @@ async function vTV() {
     if (aj.revelado && !sessionStorage.getItem('tv-resumen-visto')) { sessionStorage.setItem('tv-resumen-visto', '1'); location.hash = '#/wrapped'; return; }
     const quien = (id) => perfiles.find((p) => p.id === id);
     const vivo = regalos.find((r) => r.estado === 'subasta_abierta');
+    const burla = BURLAS_TV[Math.floor(Math.random() * BURLAS_TV.length)];
     const pujas = vivo ? await api.pujas(vivo.id) : [];
     const top = pujas[0];
     if (!$('.tv')) {
       app.innerHTML = `<section class="tv">
         <header>${logo('chico')}<div class="tv-hora oro" id="hora"></div></header>
-        <div class="tv-grid"><div class="tv-rk"><h2 class="oro">La mesa de honor</h2><ol id="tv-rk"></ol></div><div class="tv-centro" id="tv-centro"></div></div>
+        <div class="tv-grid"><div class="tv-rk"><h2 class="oro">La mesa de honor</h2><p class="tv-burla">Los de abajo ya saben quiénes son.</p><ol id="tv-rk"></ol></div><div class="tv-centro" id="tv-centro"></div></div>
         <div class="tv-ticker"><div id="ticker"></div></div></section>`;
     }
     flip($('#tv-rk'), () => {
@@ -684,12 +694,12 @@ async function vTV() {
         <span class="en-vivo">Subasta en vivo</span>
         <div class="tv-regalo" aria-hidden="true">${h(vivo.emoji)}</div><h2>${h(vivo.nombre)}</h2><p>${h(vivo.descripcion || '')}</p>
         <div class="tv-puja"><span>${top ? 'Oferta más alta' : 'Precio de salida'}</span><strong class="oro">${n(top ? top.monto : vivo.precio_minimo)}</strong>
-          <em>${top ? `${retrato(quien(top.perfil_id) || {})} Va ganando ${h(nombreDe(quien(top.perfil_id)))}` : 'Saquen sus celulares'}</em></div>
+          <em>${top ? `${retrato(quien(top.perfil_id) || {})} Va ganando ${h(nombreDe(quien(top.perfil_id)))}` : 'Saquen sus celulares, cobardes'}</em></div>
         ${vivo.cierra_en ? `<div class="cuenta" data-cierra="${vivo.cierra_en}" data-regalo="${vivo.id}"><span class="cuenta-txt">Se cierra en</span><b>–</b><div class="cuenta-barra"><i></i></div></div>` : ''}
       </div>` : `
       <div class="tv-espera"><div class="tv-icono">${icono('regalo')}</div>
         <h2>${regalos.filter((r) => r.estado === 'vendido').length} regalos ya tienen dueño. Faltan ${regalos.filter((r) => r.estado === 'disponible').length}.</h2>
-        <p>Escanea tu código QR para abrir tu cartera</p></div>`;
+        <p class="tv-burla">${h(burla)}</p><p>Escanea tu código QR para abrir tu cartera</p></div>`;
     $('#ticker').innerHTML = eventos.map((e) => `<span>${h(e.mensaje)}</span>`).join('<i aria-hidden="true">✦</i>');
     if (tablas?.has('eventos') && eventos[0]) {
       const e = eventos[0];
